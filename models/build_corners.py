@@ -1,10 +1,10 @@
 """FP5 (research PDK): BSIM3 corners for AMI/onsemi C5 0.5 um from public MOSIS lot data.
 Typical = MOSIS run T89Y (Jan 2009, median lot: Idss N 461 / P -246 uA/um, Vth 0.67 / -0.91 V, tox 141 A).
 Corner targets = median +- 3 sigma of 105 unique C5 lots (MOSIS parametric reports, see SOURCES.md):
-  sigma: Vth_short N 24 mV, P 15 mV; Idss N 9.8, P 9.4 uA/um (W/L 15/0.6, |Vgs|=|Vds|=5 V); tox 1.6 A.
+  sigma: Vth_short N 24 mV, P 15 mV; Idss N 9.8, P 9.4 uA/um (MOSIS SHORT device W/L 20/0.6, |Vgs|=|Vds|=5 V; was 15/0.6 before v1.2); tox 1.6 A.
 Fit, per device and corner: TOX moved +-3 sigma (ff: thin, ss: thick; fs/sf keep typical), then VTH0 and U0 adjusted so the
-MOSIS short-channel test device (W/L 15/0.6) hits typ + delta(Vth) and typ + delta(Idss); delta-based, so the Vth definition
-cancels. Writes fp5.lib with .lib sections tt ff ss fs sf (models fp5n / fp5p) for ngspice (LEVEL 8 = BSIM3v3.1).
+MOSIS short-channel test device (W/L 20/0.6) hits typ + delta(Vth) and typ + delta(Idss); delta-based, so the Vth definition
+cancels. Writes fp5_pre_recentre.lib (input of recentre.py, which writes fp5.lib) with .lib sections tt ff ss fs sf (models fp5n / fp5p) for ngspice (LEVEL 8 = BSIM3v3.1; XL folded into LINT and RSH = 0 so ngspice and HSPICE-style simulators agree).
 
 Self-contained: dev() below runs ngspice directly; the old external FP5_BUILD_HELPER
 dependency is removed. Method: Vth = Vgs at Id = 0.1 uA * W/L (constant-current);
@@ -15,6 +15,19 @@ raw = open('t89y_raw.lib').read()
 blk = {t: re.search(rf'(?is)\.model cmos{t} .*?\)', raw).group(0) for t in 'np'}
 def setp(b, k, v): return re.sub(rf'(?im)(\b{k}\s*=\s*)([-0-9.eE+]+)', lambda g: g.group(1) + f'{v:.6g}', b, count=1)
 def getp(b, k): return float(re.search(rf'(?im)\b{k}\s*=\s*([-0-9.eE+]+)', b).group(1))
+# 2026-12-03 simulator-semantics fixes (see CHANGELOG v1.2):
+#  1. ngspice's BSIM3 v3.1 path ignores XL/XW ("unrecognized parameter (xl) - ignored"), HSPICE/Spectre apply them.
+#     MOSIS states XL = 0.10 um for SCMOS_SUBM (T89Y report), so fold it in: Leff = L + XL - 2*LINT
+#     == L - 2*(LINT - XL/2). LINT' = LINT - XL/2, XL/XW lines removed (XW = 0). DLC is not given, so the CV length
+#     follows LINT and matches VERSION 3.2 with XL honoured exactly. Every simulator now sees the same Leff.
+#  2. ngspice BSIM3 defaults NRD = NRS = 1 square, HSPICE (ACM = 0) defaults to 0; with RSH = 87.7 / 110.4 ohm/sq
+#     that adds a width-independent ~90-110 ohm per side in ngspice only. S/D resistance is already in RDSW, so
+#     RSH is set to 0 in the MOS cards (diffusion sheet R stays in the passives/RCX decks).
+def _fix(b):
+    b = setp(b, 'LINT', getp(b, 'LINT') - getp(b, 'XL') / 2)
+    b = re.sub(r'(?im)\bXL\s*=\s*[-0-9.eE+]+\s*XW\s*=\s*[-0-9.eE+]+\s*', '', b)
+    return setp(b, 'RSH', 0)
+blk = {t: _fix(b) for t, b in blk.items()}
 SIG = {'n': (0.024, 9.8), 'p': (0.015, 9.4)}; STOX = 1.6e-10
 CORN = {'tt': (0, 0, 0), 'ff': (-1, -1, -1), 'ss': (1, 1, 1), 'fs': (-1, 1, 0), 'sf': (1, -1, 0)}  # (N speed, P speed, tox) -1 = fast
 def both(n, p): return n.replace('.MODEL CMOSN', '.model mn').replace('.model cmosn', '.model mn') + '\n' + p.replace('.MODEL CMOSP', '.model mp').replace('.model cmosp', '.model mp')
@@ -59,7 +72,7 @@ wrdata out.dat v(g) id
     return abs(vt), idd
 
 def meas(n, p, t):
-    vt, idd = dev(both(n, p), t, 15, 0.6, 5.0); return vt, idd * 1e6 / 15   # V, uA/um
+    vt, idd = dev(both(n, p), t, 20, 0.6, 5.0); return vt, idd * 1e6 / 20   # V, uA/um; MOSIS SHORT device 20/0.6
 ref = {t: meas(blk['n'], blk['p'], t) for t in 'np'}
 print('typical T89Y card: N Vt %.3f Idss %.0f | P Vt %.3f Idss %.0f uA/um' % (*ref['n'], *ref['p']))
 out = {}
@@ -84,4 +97,4 @@ L = ['* FP5 (research PDK, not a foundry deliverable): AMI/onsemi C5 0.5 um BSIM
      '* Use: .lib "fp5.lib" tt   (or ff ss fs sf); devices fp5n / fp5p (4-terminal), give AS/AD/PS/PD for junction caps.']
 for c, b in out.items():
     L += [f'.lib {c}', b['n'].replace('CMOSN', 'fp5n').replace('cmosn', 'fp5n'), b['p'].replace('CMOSP', 'fp5p').replace('cmosp', 'fp5p'), f'.endl {c}', '']
-open("fp5.lib", 'w').write('\n'.join(L) + '\n'); print('wrote fp5.lib')
+open("fp5_pre_recentre.lib", 'w').write('\n'.join(L) + '\n'); print('wrote fp5_pre_recentre.lib')

@@ -1,24 +1,24 @@
 .MODEL fp5n NMOS (                                LEVEL   = 8
 +VERSION = 3.1            TNOM    = 27             TOX     = 1.41e-08
-+XJ      = 1.5E-7         NCH     = 1.7E17         VTH0    = 0.700287
++XJ      = 1.5E-7         NCH     = 1.7E17         VTH0    = 0.709008
 +K1      = 0.8791883      K2      = -0.0987192     K3      = 30.3743151
 +K3B     = -8.9028418     W0      = 1E-8           NLX     = 1E-9
 +DVT0W   = 0              DVT1W   = 0              DVT2W   = 0
 +DVT0    = 0.7760383      DVT1    = 0.3617427      DVT2    = -0.4947423
-+U0      = 296.739    UA      = 1E-13          UB      = 1.232756E-18
++U0      = 333.955    UA      = 1E-13          UB      = 1.232756E-18
 +UC      = 1.919293E-12   VSAT    = 1.853447E5     A0      = 0.6608042
 +AGS     = 0.1481249      B0      = 2.156839E-6    B1      = 5E-6
 +KETA    = -5.124492E-3   A1      = 2.16677E-6     A2      = 0.3
-+RDSW    = 327.145     PRWG    = 0.1064777      PRWB    = 0.0440597
-+WR      = 1              WINT    = 2.288199E-7    LINT    = 9.639076E-8
-+XL      = 1E-7           XW      = 0              DWG     = -1.520128E-9
++RDSW    = 1038.18     PRWG    = 0.1064777      PRWB    = 0.0440597
++WR      = 1              WINT    = 2.288199E-7    LINT    = 4.63908e-08
++DWG     = -1.520128E-9
 +DWB     = 4.808525E-8    VOFF    = 0              NFACTOR = 1.230707
 +CIT     = 0              CDSC    = 2.4E-4         CDSCD   = 0
 +CDSCB   = 0              ETA0    = 7.012161E-3    ETAB    = 4.092429E-4
 +DSUB    = 0.2049812      PCLM    = 2.8412194      PDIBLC1 = 9.256485E-4
 +PDIBLC2 = 2.355065E-3    PDIBLCB = -2.620257E-3   DROUT   = 0.0454337
 +PSCBE1  = 6.464275E8     PSCBE2  = 2.427079E-4    PVAG    = 0
-+DELTA   = 0.01           RSH     = 87.7           MOBMOD  = 1
++DELTA   = 0.01           RSH     = 0           MOBMOD  = 1
 +PRT     = 0              UTE     = -1.5           KT1     = -0.11
 +KT1L    = 0              KT2     = 0.022          UA1     = 4.31E-9
 +UB1     = -7.61E-18      UC1     = -5.6E-11       AT      = 3.3E4
@@ -34,25 +34,25 @@
 +PK2     = -0.0737963     WKETA   = -0.0147458     LKETA   = -2.029778E-3    )
 .MODEL fp5p PMOS (                                LEVEL   = 8
 +VERSION = 3.1            TNOM    = 27             TOX     = 1.41e-08
-+XJ      = 1.5E-7         NCH     = 1.7E17         VTH0    = -0.8867
++XJ      = 1.5E-7         NCH     = 1.7E17         VTH0    = -0.885227
 +K1      = 0.553472       K2      = 7.871921E-3    K3      = 22.5354609
 +K3B     = -1.1112458     W0      = 2.03458E-6     NLX     = 1.722913E-7
 +DVT0W   = 0              DVT1W   = 0              DVT2W   = 0
 +DVT0    = 1.2139827      DVT1    = 0.3310703      DVT2    = -0.0693525
-+U0      = 271.516    UA      = 2.408572E-9    UB      = 1E-21
++U0      = 251.812    UA      = 2.408572E-9    UB      = 1E-21
 +UC      = -1E-10         VSAT    = 8.995975E4     A0      = 0.8936587
 +AGS     = 0.0900735      B0      = 7.860659E-8    B1      = 3.278183E-9
 +KETA    = -4.865785E-3   A1      = 2.887338E-4    A2      = 0.6177492
-+RDSW    = 2117.85            PRWG    = -0.0301252     PRWB    = -0.0443005
-+WR      = 1              WINT    = 2.76783E-7     LINT    = 1.184609E-7
-+XL      = 1E-7           XW      = 0              DWG     = 6.999518E-10
++RDSW    = 2352.16            PRWG    = -0.0301252     PRWB    = -0.0443005
++WR      = 1              WINT    = 2.76783E-7     LINT    = 6.84609e-08
++DWG     = 6.999518E-10
 +DWB     = -8.293887E-9   VOFF    = -0.0727048     NFACTOR = 1.0504728
 +CIT     = 0              CDSC    = 2.4E-4         CDSCD   = 0
 +CDSCB   = 0              ETA0    = 3.502584E-4    ETAB    = -0.2
 +DSUB    = 1              PCLM    = 2.3553185      PDIBLC1 = 0.0614112
 +PDIBLC2 = 2.759101E-3    PDIBLCB = -0.0320372     DROUT   = 0.2875724
 +PSCBE1  = 1E8            PSCBE2  = 3.337278E-9    PVAG    = 9.077394E-4
-+DELTA   = 0.01           RSH     = 110.4          MOBMOD  = 1
++DELTA   = 0.01           RSH     = 0          MOBMOD  = 1
 +PRT     = 0              UTE     = -1.5           KT1     = -0.11
 +KT1L    = 0              KT2     = 0.022          UA1     = 4.31E-9
 +UB1     = -7.61E-18      UC1     = -5.6E-11       AT      = 3.3E4

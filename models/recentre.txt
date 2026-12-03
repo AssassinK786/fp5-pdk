@@ -1,0 +1,5 @@
+n: RDSW x 0.850 (1222 -> 1038), tt Idss 461 (target 461)
+p: RDSW x 0.784 (3000 -> 2352), tt Idss 246 (target 246)
+tt IdN 461 IdP 246
+ff IdN 488 IdP 277
+ss IdN 432 IdP 215

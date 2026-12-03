@@ -72,7 +72,7 @@ current numbers.
 
 | item | contents |
 |---|---|
-| models | BSIM3v3.1 `fp5n`/`fp5p`, corners tt/ff/ss/fs/sf. Typical = MOSIS lot T89Y; corners = +-3 sigma of 105 C5 lots |
+| models | BSIM3v3.1 `fp5n`/`fp5p`, corners tt/ff/ss/fs/sf. Typical = MOSIS lot T89Y; corners = +-3 sigma of 105 C5 lots. MOSIS XL (0.1 um) is folded into LINT and RSH = 0, so ngspice and HSPICE/Spectre give the same device (v1.2) |
 | passives | poly / poly2 / hi-res / n-well / n+ / p+ resistors, poly-poly cap, junction diodes, substrate PNP, experimental Schottky |
 | mismatch / MC | local `fp5n_mm`/`fp5p_mm`; global `fp5n_g`/`fp5p_g` in `mc_global` |
 | DRC/LVS | KLayout DRC + MOS LVS; 33 OSU core cells DRC 0 / LVS match |

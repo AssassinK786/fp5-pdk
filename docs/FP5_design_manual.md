@@ -55,7 +55,7 @@ foundry antenna limits are not provided (no public source).
 
 | device | model / cell | notes |
 |---|---|---|
-| NMOS / PMOS | `fp5n` / `fp5p` in `libs.tech/ngspice/fp5.lib` | BSIM3v3.1 (ngspice LEVEL 8, HSPICE 49); `.lib "fp5.lib" tt` (ff ss fs sf); give AS/AD/PS/PD |
+| NMOS / PMOS | `fp5n` / `fp5p` in `libs.tech/ngspice/fp5.lib` | BSIM3v3.1 (ngspice LEVEL 8, HSPICE 49); `.lib "fp5.lib" tt` (ff ss fs sf); give AS/AD/PS/PD. The cards have no XL/XW (MOSIS XL = 0.1 um is folded into LINT) and RSH = 0 (S/D resistance is in RDSW), so results do not depend on simulator XL or NRD/NRS defaults |
 | mismatch | `fp5n_mm` / `fp5p_mm` in `fp5_mc.lib` `mm` | A_VT 7.7 / 11.9 mV um, A_beta 1.5 % um (estimates) |
 | global MC | `fp5n_g` / `fp5p_g` in `fp5_mc.lib` `mc_global` | one lot draw per run, shared by all instances |
 | resistors | `rpoly`, `rpoly2`, `rhr`, `rnwell`, `rndiff`, `rpdiff` | `fp5_passives.lib devices` + `res_typ/res_low/res_high` |
@@ -97,8 +97,9 @@ Idsat, tox). Digital timing views: tt 5.0 V, ff 5.5 V, ss 4.5 V at 25 C.
 ## 8. Validation
 
 Device VGS/gm within 10 % of the Baker C5 card; OSU NAND2 FO1 within ~15 % of
-the AMI5HS silicon databook; ring oscillators ~2.4x faster than MOSIS measured
-(unpublished ring layout parasitics); Kerstetter op-amp reproduced at tt/ff/ss;
+the AMI5HS silicon databook; 31-stage ring oscillators ~2.1x faster than MOSIS
+measured (163-214 MHz tt vs 94.5 MHz; unpublished ring layout parasitics; ~2.6x
+before the v1.2 XL fix); INVX1 FO4 181/175 ps tt (pre-layout); Kerstetter op-amp reproduced at tt/ff/ss;
 Butler 2005 Schottky bandgap reproduced. See `validation/README.md`.
 
 ## 9. Known gaps vs a foundry PDK
