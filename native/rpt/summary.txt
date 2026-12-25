@@ -1,0 +1,16 @@
+fp5n N0+N1 (2026-12-25) - own FP5 standard cells, FP5 deck (klayout/fp5.drc, fp5.lvs, KLayout 0.30.12). No characterization yet.
+Cell height 30.0 um (100 lambda, = OSU row), site 2.4 um (= OSU core site / M2 pitch), rails m1 1.8 um centred on y=0 (gnd) / y=30 (vdd), in-cell ptap/ntap on the rails, layout on the 0.15 um grid.
+cell     W(um)  area(um2)  OSU W  OSU area  ratio  DRC  LVS
+FILL      2.4     72.0     2.4     72.0     1.00    0   MATCH
+FILL2     4.8    144.0     4.8    144.0     1.00    0   MATCH
+TIEHI     4.8    144.0     4.8    144.0     1.00    0   MATCH
+TIELO     4.8    144.0     4.8    144.0     1.00    0   MATCH
+INVX1     4.8    144.0     4.8    144.0     1.00    0   MATCH
+INVX2     7.2    216.0     4.8    144.0     1.50    0   MATCH   (native X2 = 2 fingers + contact column; OSU stacks W 12/6 in 4.8)
+NAND2X1   7.2    216.0     7.2    216.0     1.00    0   MATCH
+NOR2X1    7.2    216.0     7.2    216.0     1.00    0   MATCH   (N3a 2026-12-25: series PMOS W 8.4 -> 12 um = OSU P; N 3 um; same 3 sites)
+BUFX2     9.6    288.0     7.2    216.0     1.33    0   MATCH
+abut_test (14 cells x 2 rows, row 2 mirrored): DRC 0.   grid_check: 1216 vertices, 0 off 0.15 um.   lef_vs_gds: all pins on GDS m1, labels in rects, no m2 outside OBS.
+Files: fp5n_cells.gds/.spice/.lef, check.sh, abut_test.py, grid_check.py, lefchk/, rpt/check_n1.txt, lef_vs_gds.out.
+
+N2 (2026-12-25): liberty tt 5.0V/27C, ss 4.5V/25C, ff 5.5V/25C (lib/fp5n_*.lib, no wire RC). vs OSU tt, mid point (0.1 pF, 0.42 ns): INVX1 delay +4-5 %, NAND2X1 +11-19 %, NOR2X1 rise +52 % / fall +7 %, BUFX2 -13 %, INVX2 -30 % (native X2 is a true 2x drive; OSU INVX2 delay ~ INVX1); pin caps 0.64-0.88x OSU; leakage ~0.02-0.05x OSU (OSU values look like a fixed placeholder, fp5n is simulated). OpenROAD read + STA of a toy netlist: no errors. Details: rpt/n2_vs_osu.txt.

@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<report-database>
+ <description>FP5 DRC (SCMOS SUBM, lambda 0.3)</description>
+ <original-file/>
+ <generator>drc: script='<fp5>/native/../klayout/fp5.drc'</generator>
+ <top-cell>INVX2</top-cell>
+ <tags>
+ </tags>
+ <categories>
+  <category>
+   <name>W.1</name>
+   <description>nwell width &lt; 12 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>W.2</name>
+   <description>nwell space &lt; 6 lambda (same potential)</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>W.3</name>
+   <description>n+ active to nwell &lt; 6 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>W.4</name>
+   <description>nwell enclosure of p+ active &lt; 6 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>A.1</name>
+   <description>active width &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>A.2</name>
+   <description>active space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.1</name>
+   <description>poly width &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.2</name>
+   <description>poly space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.3</name>
+   <description>gate length &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.4</name>
+   <description>field poly to active &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.5</name>
+   <description>active (source/drain) extension beyond gate &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>P.6</name>
+   <description>poly end cap beyond active &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>S.1</name>
+   <description>pselect width &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>S.1n</name>
+   <description>nselect width &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>S.2</name>
+   <description>pselect enclosure of active &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>S.2n</name>
+   <description>nselect enclosure of active &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>S.3</name>
+   <description>pselect overlaps nselect</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.1</name>
+   <description>contact size &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.2</name>
+   <description>contact space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.3</name>
+   <description>active enclosure of contact &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.4</name>
+   <description>poly enclosure of poly contact &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.5</name>
+   <description>active contact outside active</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.6</name>
+   <description>poly contact outside poly</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.7</name>
+   <description>poly contact to active &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.8</name>
+   <description>active contact to gate &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.9</name>
+   <description>metal1 enclosure of contact &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M1.1</name>
+   <description>metal1 width &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M1.2</name>
+   <description>metal1 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.1</name>
+   <description>via1 size &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.2</name>
+   <description>via1 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.3</name>
+   <description>metal1 enclosure of via1 &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.4</name>
+   <description>metal2 enclosure of via1 &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.5</name>
+   <description>via1 to contact &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M2.1</name>
+   <description>metal2 width &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M2.2</name>
+   <description>metal2 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.1</name>
+   <description>via2 size &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.2</name>
+   <description>via2 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.3</name>
+   <description>metal2 enclosure of via2 &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.4</name>
+   <description>metal3 enclosure of via2 &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.5</name>
+   <description>via2 to via1 &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M3.1</name>
+   <description>metal3 width &lt; 5 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>M3.2</name>
+   <description>metal3 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>E.1</name>
+   <description>poly2 width &lt; 5 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>E.2</name>
+   <description>poly2 space &lt; 3 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>E.3</name>
+   <description>poly2 contact size &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>E.4</name>
+   <description>poly2 enclosure of contact &lt; 1 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>E.5</name>
+   <description>poly2 to contact &lt; 2 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>G.1</name>
+   <description>glass opening width &lt; 10 lambda</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.6</name>
+   <description>via1 not covered by metal1</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V1.7</name>
+   <description>via1 not covered by metal2</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.6</name>
+   <description>via2 not covered by metal2</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>V2.7</name>
+   <description>via2 not covered by metal3</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>C.10</name>
+   <description>contact not covered by metal1</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>ANT.1</name>
+   <description>metal1 antenna ratio &gt; 400 (generic)</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>ANT.2</name>
+   <description>metal2 antenna ratio &gt; 400 (generic)</description>
+   <categories>
+   </categories>
+  </category>
+  <category>
+   <name>ANT.3</name>
+   <description>metal3 antenna ratio &gt; 400 (generic)</description>
+   <categories>
+   </categories>
+  </category>
+ </categories>
+ <cells>
+  <cell>
+   <name>INVX2</name>
+   <variant/>
+   <layout-name/>
+   <references>
+   </references>
+  </cell>
+ </cells>
+ <items>
+ </items>
+</report-database>

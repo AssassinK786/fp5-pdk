@@ -1,0 +1,23 @@
+FILL SIZE=2.4x30.0 gdsbbox=-1.20..3.60 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=0.00um2 OBS_m1=False
+FILL2 SIZE=4.8x30.0 gdsbbox=-1.20..6.00 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=0.00um2 OBS_m1=False
+TIEHI SIZE=4.8x30.0 gdsbbox=-1.20..6.00 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=12.60um2 OBS_m1=True
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+TIELO SIZE=4.8x30.0 gdsbbox=-1.20..6.00 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=12.60um2 OBS_m1=True
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+INVX1 SIZE=4.8x30.0 gdsbbox=-1.20..6.00 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=23.04um2 OBS_m1=True
+   pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+INVX2 SIZE=7.2x30.0 gdsbbox=-1.20..8.40 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=46.08um2 OBS_m1=True
+   pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+NAND2X1 SIZE=7.2x30.0 gdsbbox=-1.20..8.40 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=39.96um2 OBS_m1=True
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin B on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+NOR2X1 SIZE=7.2x30.0 gdsbbox=-1.20..8.40 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=35.64um2 OBS_m1=True
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin B on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+BUFX2 SIZE=9.6x30.0 gdsbbox=-1.20..10.80 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=54.72um2 OBS_m1=True
+   pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []

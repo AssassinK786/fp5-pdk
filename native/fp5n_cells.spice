@@ -1,0 +1,37 @@
+* FP5 native cells fp5n (schematic of the generated layouts)
+.subckt FILL vdd gnd
+.ends
+.subckt FILL2 vdd gnd
+.ends
+.subckt TIEHI Y vdd gnd
+M0 Y gnd vdd vdd pfet w=3u l=0.6u
+.ends
+.subckt TIELO Y vdd gnd
+M0 Y vdd gnd gnd nfet w=3u l=0.6u
+.ends
+.subckt INVX1 A Y vdd gnd
+M0 Y A vdd vdd pfet w=6u l=0.6u
+M1 Y A gnd gnd nfet w=3u l=0.6u
+.ends
+.subckt INVX2 A Y vdd gnd
+M0 Y A vdd vdd pfet w=12u l=0.6u
+M1 Y A gnd gnd nfet w=6u l=0.6u
+.ends
+.subckt NAND2X1 A B Y vdd gnd
+M0 Y A vdd vdd pfet w=6u l=0.6u
+M1 Y B vdd vdd pfet w=6u l=0.6u
+M2 n1 A gnd gnd nfet w=6u l=0.6u
+M3 Y B n1 gnd nfet w=6u l=0.6u
+.ends
+.subckt NOR2X1 A B Y vdd gnd
+M0 n1 A vdd vdd pfet w=12u l=0.6u
+M1 Y B n1 vdd pfet w=12u l=0.6u
+M2 Y A gnd gnd nfet w=3u l=0.6u
+M3 Y B gnd gnd nfet w=3u l=0.6u
+.ends
+.subckt BUFX2 A Y vdd gnd
+M0 n A vdd vdd pfet w=6u l=0.6u
+M1 Y n vdd vdd pfet w=12u l=0.6u
+M2 n A gnd gnd nfet w=3u l=0.6u
+M3 Y n gnd gnd nfet w=6u l=0.6u
+.ends
