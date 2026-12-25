@@ -1,0 +1,11 @@
+fp5n parasitic extraction (pex_extract.py): per-net lumped caps, fF
+
+FILL:   | Cw  fF
+FILL2:   | Cw  fF
+TIEHI: Y: m1 3.6um2/8.4um m2 0.0 polyfield 0.0  | Cw Y=0.54 fF
+TIELO: Y: m1 3.6um2/8.4um m2 0.0 polyfield 0.0  | Cw Y=0.54 fF
+INVX1: A: m1 2.2um2/6.0um m2 0.0 polyfield 7.9; Y: m1 21.6um2/38.4um m2 0.0 polyfield 0.0  | Cw A=1.01 Y=2.60 fF
+INVX2: A: m1 2.2um2/6.0um m2 0.0 polyfield 16.2; Y: m1 21.6um2/38.4um m2 0.0 polyfield 0.0  | Cw A=1.73 Y=2.56 fF
+NAND2X1: A: m1 1.4um2/4.8um m2 0.0 polyfield 6.1; B: m1 1.4um2/4.8um m2 0.0 polyfield 5.4; Y: m1 22.7um2/43.8um m2 0.0 polyfield 0.0; n6: m1 0.0um2/0.0um m2 0.0 polyfield 0.0  | Cw A=0.78 B=0.71 Y=2.90 n6=0.00 fF
+NOR2X1: A: m1 1.4um2/4.8um m2 0.0 polyfield 6.5; B: m1 1.4um2/4.8um m2 0.0 polyfield 6.1; Y: m1 28.1um2/50.4um m2 0.0 polyfield 0.0; n6: m1 0.0um2/0.0um m2 0.0 polyfield 0.0  | Cw A=0.81 B=0.78 Y=3.39 n6=0.00 fF
+BUFX2: A: m1 1.4um2/4.8um m2 0.0 polyfield 9.7; n2: m1 32.8um2/57.0um m2 0.0 polyfield 4.3; Y: m1 27.4um2/48.0um m2 0.0 polyfield 0.0  | Cw A=1.09 n2=4.19 Y=3.26 fF

@@ -12,7 +12,8 @@ CORNER = 'tt'
 if '--corner' in sys.argv: CORNER = sys.argv[sys.argv.index('--corner')+1]
 V, TEMP, VTAG, TTAG = CORNERS[CORNER]; H = V/2
 LIBNAME = f'fp5n_{CORNER}_{VTAG}_{TTAG}'
-W = os.path.join(D, 'work' if CORNER == 'tt' else 'work_' + CORNER); os.makedirs(W, exist_ok=True)
+PEX = '--pex' in sys.argv       # N3b: use the layout-extracted netlist (true AS/AD/PS/PD + lumped wire caps)
+W = os.path.join(D, ('work' if CORNER == 'tt' else 'work_' + CORNER) + ('_pex' if PEX else '')); os.makedirs(W, exist_ok=True)
 MOD = os.path.abspath(os.path.join(N, '..', 'models', 'fp5.lib'))
 LOADS = [0.025, 0.05, 0.1, 0.3, 0.6]           # pF  (same as FP5 OSU liberty)
 SLEWS = [0.06, 0.18, 0.42, 0.6, 1.2]           # ns (20-80)
@@ -21,12 +22,14 @@ FUN = {'INVX1': ('Y', lambda a: 1-a['A']), 'INVX2': ('Y', lambda a: 1-a['A']), '
 FSTR = {'INVX1': '!A', 'INVX2': '!A', 'BUFX2': 'A', 'NAND2X1': '!(A&B)', 'NOR2X1': '!(A|B)'}
 def parse_net():
     cells = {}; cur = None; out = []
-    for l in open(os.path.join(N, 'fp5n_cells.spice')):
+    for l in open(os.path.join(N, 'fp5n_cells_pex.spice' if PEX else 'fp5n_cells.spice')):
         m = re.match(r'\.subckt (\w+) (.*)', l)
         if m: cur = m.group(1); cells[cur] = [p for p in m.group(2).split() if p not in ('vdd', 'gnd')]
         l = l.strip()
         m = re.match(r'(M\w+ .* (?:nfet|pfet)) w=([\d.]+)u l=([\d.]+)u', l)
-        if m:
+        if m and PEX:
+            l = re.sub(r'nfet|pfet', 'fp5n' if 'nfet' in l.split()[5] else 'fp5p', l, count=1)
+        elif m:
             w = float(m.group(2)); mod = 'fp5n' if 'nfet' in m.group(1) else 'fp5p'
             l = re.sub(r'nfet|pfet', mod, m.group(1)) + f' w={w}u l={m.group(3)}u as={w*1.35:.3g}p ad={w*1.35:.3g}p ps={2*(w+1.35):.3g}u pd={2*(w+1.35):.3g}u'
         out.append(l + '\n')
@@ -284,5 +287,6 @@ def main():
     opc = f'{CORNER}_{VTAG}'
     for a, b in (('CORNERTXT', f'{CORNER} corner {V:g} V {TEMP} C'), ('CORNER,', f'{CORNER},'), ('LIBNAME', LIBNAME), ('VOLT', f'{V:g}'), ('TEMPC', f'{TEMP}'), ('OPC', opc)):
         txt = txt.replace(a, b)
+    if PEX: txt = txt.replace('schematic netlist + estimated junction areas, NO wire/layout parasitics', 'layout-extracted netlist (N3b): true AS/AD/PS/PD + lumped wire/poly C, no wire R')
     open(os.path.join(D, LIBNAME + '.lib'), 'w').write(txt)
 if __name__ == '__main__': main()

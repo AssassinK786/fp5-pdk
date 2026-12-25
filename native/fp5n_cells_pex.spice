@@ -1,0 +1,60 @@
+* fp5n native cells extracted from layout (pex_extract.py): true AS/AD/PS/PD + lumped wire caps (aF/um2, aF/um in the script header)
+.subckt FILL vdd gnd
+
+.ends
+.subckt FILL2 vdd gnd
+
+.ends
+.subckt TIEHI Y vdd gnd
+M0 Y gnd vdd vdd pfet w=3u l=0.6u as=4.5p ad=4.5p ps=9u pd=9u
+Cw_Y Y gnd 0.5376f
+.ends
+.subckt TIELO Y vdd gnd
+M0 Y vdd gnd gnd nfet w=3u l=0.6u as=4.5p ad=4.5p ps=9u pd=9u
+Cw_Y Y gnd 0.5376f
+.ends
+.subckt INVX1 A Y vdd gnd
+M0 Y A vdd vdd pfet w=6u l=0.6u as=9p ad=9p ps=15u pd=15u
+M1 Y A gnd gnd nfet w=3u l=0.6u as=4.5p ad=4.5p ps=9u pd=9u
+Cw_A A gnd 1.0133f
+Cw_Y Y gnd 2.6016f
+.ends
+.subckt INVX2 A Y vdd gnd
+M0 Y A vdd vdd pfet w=6u l=0.6u as=9p ad=5.4p ps=15u pd=7.8u
+M1 vdd A Y vdd pfet w=6u l=0.6u as=5.4p ad=9p ps=7.8u pd=15u
+M2 Y A gnd gnd nfet w=3u l=0.6u as=4.5p ad=2.7p ps=9u pd=4.8u
+M3 gnd A Y gnd nfet w=3u l=0.6u as=2.7p ad=4.5p ps=4.8u pd=9u
+Cw_A A gnd 1.7254f
+Cw_Y Y gnd 2.5613f
+Cx_Y_A Y A 0.09072f
+.ends
+.subckt NAND2X1 A B Y vdd gnd
+M0 Y A vdd vdd pfet w=6u l=0.6u as=9p ad=5.4p ps=15u pd=7.8u
+M1 vdd B Y vdd pfet w=6u l=0.6u as=5.4p ad=9p ps=7.8u pd=15u
+M2 n6 A gnd gnd nfet w=6u l=0.6u as=9p ad=5.4p ps=15u pd=7.8u
+M3 Y B n6 gnd nfet w=6u l=0.6u as=5.4p ad=9p ps=7.8u pd=15u
+Cw_A A gnd 0.77592f
+Cw_B B gnd 0.714f
+Cw_Y Y gnd 2.8975f
+Cx_Y_B Y B 0.03402f
+.ends
+.subckt NOR2X1 A B Y vdd gnd
+M0 n6 A vdd vdd pfet w=12u l=0.6u as=18p ad=10.8p ps=27u pd=13.8u
+M1 Y B n6 vdd pfet w=12u l=0.6u as=10.8p ad=18p ps=13.8u pd=27u
+M2 Y A gnd gnd nfet w=3u l=0.6u as=4.5p ad=2.7p ps=9u pd=4.8u
+M3 gnd B Y gnd nfet w=3u l=0.6u as=2.7p ad=4.5p ps=4.8u pd=9u
+Cw_A A gnd 0.80688f
+Cw_B B gnd 0.77592f
+Cw_Y Y gnd 3.3919f
+Cx_Y_B Y B 0.03402f
+.ends
+.subckt BUFX2 A Y vdd gnd
+M0 n2 A vdd vdd pfet w=6u l=0.6u as=9.9p ad=14.4p ps=13.8u pd=16.8u
+M1 Y n2 vdd vdd pfet w=12u l=0.6u as=9.9p ad=28.8p ps=13.8u pd=28.8u
+M2 gnd A n2 gnd nfet w=3u l=0.6u as=7.2p ad=4.95p ps=10.8u pd=7.8u
+M3 Y n2 gnd gnd nfet w=6u l=0.6u as=4.95p ad=14.4p ps=7.8u pd=16.8u
+Cw_A A gnd 1.0855f
+Cw_n2 n2 gnd 4.1923f
+Cw_Y Y gnd 3.2621f
+Cx_n2_A n2 A 0.04536f
+.ends
