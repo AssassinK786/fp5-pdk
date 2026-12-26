@@ -18,6 +18,14 @@ NOR2X1 SIZE=7.2x30.0 gdsbbox=-1.20..8.40 x -1.20..31.50 m2_uncovered_by_OBS=0.00
    pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
    pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
    pin B on_gds_m1= True label_in_rect= True other_labels_on_shape= []
-BUFX2 SIZE=9.6x30.0 gdsbbox=-1.20..10.80 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=54.72um2 OBS_m1=True
+BUFX2 SIZE=9.6x30.0 gdsbbox=-1.20..10.80 x -1.20..31.50 m2_uncovered_by_OBS=0.000um2 m1_not_in_pins=52.92um2 OBS_m1=True
    pin Y on_gds_m1= True label_in_rect= True other_labels_on_shape= []
    pin A on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+DFFPOSX1 SIZE=40.8x30.0 gdsbbox=-1.20..42.00 x -1.20..31.50 m2_uncovered_by_OBS=57.960um2 m1_not_in_pins=220.32um2 OBS_m1=True
+   pin CLK on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin D on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin Q on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+LATCHX1 SIZE=24.0x30.0 gdsbbox=-1.20..25.20 x -1.20..31.50 m2_uncovered_by_OBS=30.600um2 m1_not_in_pins=117.36um2 OBS_m1=True
+   pin CLK on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin D on_gds_m1= True label_in_rect= True other_labels_on_shape= []
+   pin Q on_gds_m1= True label_in_rect= True other_labels_on_shape= []

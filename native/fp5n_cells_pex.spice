@@ -49,12 +49,83 @@ Cw_Y Y gnd 3.3919f
 Cx_Y_B Y B 0.03402f
 .ends
 .subckt BUFX2 A Y vdd gnd
-M0 n2 A vdd vdd pfet w=6u l=0.6u as=9.9p ad=14.4p ps=13.8u pd=16.8u
-M1 Y n2 vdd vdd pfet w=12u l=0.6u as=9.9p ad=28.8p ps=13.8u pd=28.8u
-M2 gnd A n2 gnd nfet w=3u l=0.6u as=7.2p ad=4.95p ps=10.8u pd=7.8u
-M3 Y n2 gnd gnd nfet w=6u l=0.6u as=4.95p ad=14.4p ps=7.8u pd=16.8u
-Cw_A A gnd 1.0855f
-Cw_n2 n2 gnd 4.1923f
+M0 n2 A vdd vdd pfet w=6u l=0.6u as=9.9p ad=9p ps=13.8u pd=15u
+M1 Y n2 vdd vdd pfet w=12u l=0.6u as=9.9p ad=21.6p ps=13.8u pd=27.6u
+M2 gnd A n2 gnd nfet w=3u l=0.6u as=4.5p ad=4.95p ps=9u pd=7.8u
+M3 Y n2 gnd gnd nfet w=6u l=0.6u as=4.95p ad=10.8p ps=7.8u pd=15.6u
+Cw_A A gnd 1.2713f
+Cw_n2 n2 gnd 4.0169f
 Cw_Y Y gnd 3.2621f
 Cx_n2_A n2 A 0.04536f
+.ends
+.subckt DFFPOSX1 CLK D Q vdd gnd
+M0 vdd n4 n13 vdd pfet w=6u l=0.6u as=14.4p ad=14.4p ps=16.8u pd=16.8u
+M1 vdd CLK n3 vdd pfet w=12u l=0.6u as=28.8p ad=15.3p ps=28.8u pd=14.7u
+M2 n14 D vdd vdd pfet w=6u l=0.6u as=15.3p ad=5.4p ps=14.7u pd=7.8u
+M3 n4 CLK n14 vdd pfet w=6u l=0.6u as=5.4p ad=10.8p ps=7.8u pd=9.6u
+M4 n15 n3 n4 vdd pfet w=6u l=0.6u as=10.8p ad=5.4p ps=9.6u pd=7.8u
+M5 vdd n13 n15 vdd pfet w=6u l=0.6u as=5.4p ad=5.4p ps=7.8u pd=7.8u
+M6 n16 n13 vdd vdd pfet w=6u l=0.6u as=5.4p ad=5.4p ps=7.8u pd=7.8u
+M7 n5 n3 n16 vdd pfet w=6u l=0.6u as=5.4p ad=9p ps=7.8u pd=9.6u
+M8 n17 CLK n5 vdd pfet w=3u l=0.6u as=9p ad=2.7p ps=9.6u pd=4.8u
+M9 n17 Q vdd vdd pfet w=3u l=0.6u as=16.2p ad=2.7p ps=15.6u pd=4.8u
+M10 Q n5 vdd vdd pfet w=12u l=0.6u as=16.2p ad=28.8p ps=15.6u pd=28.8u
+M11 gnd n4 n13 gnd nfet w=3u l=0.6u as=7.2p ad=7.2p ps=10.8u pd=10.8u
+M12 n9 D gnd gnd nfet w=3u l=0.6u as=7.65p ad=2.7p ps=8.7u pd=4.8u
+M13 n4 n3 n9 gnd nfet w=3u l=0.6u as=2.7p ad=5.4p ps=4.8u pd=6.6u
+M14 n10 CLK n4 gnd nfet w=3u l=0.6u as=5.4p ad=2.7p ps=6.6u pd=4.8u
+M15 gnd n13 n10 gnd nfet w=3u l=0.6u as=2.7p ad=2.7p ps=4.8u pd=4.8u
+M16 n11 n13 gnd gnd nfet w=3u l=0.6u as=2.7p ad=2.7p ps=4.8u pd=4.8u
+M17 n5 CLK n11 gnd nfet w=3u l=0.6u as=2.7p ad=5.4p ps=4.8u pd=6.6u
+M18 n8 n3 n5 gnd nfet w=3u l=0.6u as=5.4p ad=2.7p ps=6.6u pd=4.8u
+M19 gnd Q n8 gnd nfet w=3u l=0.6u as=2.7p ad=9p ps=4.8u pd=9.6u
+M20 gnd CLK n3 gnd nfet w=6u l=0.6u as=14.4p ad=7.65p ps=16.8u pd=8.7u
+M21 Q n5 gnd gnd nfet w=6u l=0.6u as=9p ad=14.4p ps=9.6u pd=16.8u
+Cw_Q Q gnd 6.9268f
+Cw_n3 n3 gnd 8.8822f
+Cw_n4 n4 gnd 6.5314f
+Cw_n5 n5 gnd 6.3011f
+Cw_CLK CLK gnd 7.1102f
+Cw_D D gnd 1.158f
+Cw_n13 n13 gnd 7.0819f
+Cx_Q_gnd Q gnd 0.04464f
+Cx_n3_n4 n3 n4 0.08928f
+Cx_n3_n5 n3 n5 0.04464f
+Cx_n3_CLK n3 CLK 0.04464f
+Cx_n3_vdd n3 gnd 0.04464f
+Cx_n3_gnd n3 gnd 0.04464f
+Cx_n4_Q n4 Q 0.07254f
+Cx_n4_n5 n4 n5 0.08928f
+Cx_n4_n13 n4 n13 0.04464f
+Cx_n5_vdd n5 gnd 0.04464f
+Cx_CLK_n4 CLK n4 0.08928f
+Cx_CLK_n5 CLK n5 0.04464f
+Cx_CLK_vdd CLK gnd 0.04464f
+Cx_n13_Q n13 Q 0.04464f
+Cx_n13_n5 n13 n5 0.08928f
+Cx_n13_vdd n13 gnd 0.03906f
+.ends
+.subckt LATCHX1 CLK D Q vdd gnd
+M0 vdd CLK n4 vdd pfet w=6u l=0.6u as=14.4p ad=8.1p ps=16.8u pd=8.7u
+M1 n10 D vdd vdd pfet w=6u l=0.6u as=8.1p ad=5.4p ps=8.7u pd=7.8u
+M2 n5 n4 n10 vdd pfet w=6u l=0.6u as=5.4p ad=9p ps=7.8u pd=9.6u
+M3 n11 CLK n5 vdd pfet w=3u l=0.6u as=9p ad=2.7p ps=9.6u pd=4.8u
+M4 n11 Q vdd vdd pfet w=3u l=0.6u as=16.2p ad=2.7p ps=15.6u pd=4.8u
+M5 Q n5 vdd vdd pfet w=12u l=0.6u as=16.2p ad=28.8p ps=15.6u pd=28.8u
+M6 gnd CLK n4 gnd nfet w=3u l=0.6u as=7.2p ad=4.05p ps=10.8u pd=5.7u
+M7 n8 D gnd gnd nfet w=3u l=0.6u as=4.05p ad=2.7p ps=5.7u pd=4.8u
+M8 n5 CLK n8 gnd nfet w=3u l=0.6u as=2.7p ad=5.4p ps=4.8u pd=6.6u
+M9 n7 n4 n5 gnd nfet w=3u l=0.6u as=5.4p ad=2.7p ps=6.6u pd=4.8u
+M10 gnd Q n7 gnd nfet w=3u l=0.6u as=2.7p ad=9p ps=4.8u pd=9.6u
+M11 Q n5 gnd gnd nfet w=6u l=0.6u as=9p ad=14.4p ps=9.6u pd=16.8u
+Cw_D D gnd 1.158f
+Cw_Q Q gnd 6.9268f
+Cw_n4 n4 gnd 6.1117f
+Cw_n5 n5 gnd 6.3011f
+Cw_CLK CLK gnd 4.7998f
+Cx_Q_gnd Q gnd 0.04464f
+Cx_n4_n5 n4 n5 0.04464f
+Cx_n4_CLK n4 CLK 0.04464f
+Cx_n5_vdd n5 gnd 0.04464f
+Cx_CLK_n5 CLK n5 0.04464f
 .ends

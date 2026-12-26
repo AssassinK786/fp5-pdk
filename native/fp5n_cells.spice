@@ -35,3 +35,41 @@ M1 Y n vdd vdd pfet w=12u l=0.6u
 M2 n A gnd gnd nfet w=3u l=0.6u
 M3 Y n gnd gnd nfet w=6u l=0.6u
 .ends
+.subckt DFFPOSX1 CLK D Q vdd gnd
+M0 vdd CLK cb vdd pfet w=12u l=0.6u
+M1 a17 D vdd vdd pfet w=6u l=0.6u
+M2 m CLK a17 vdd pfet w=6u l=0.6u
+M3 a31 cb m vdd pfet w=6u l=0.6u
+M4 vdd mi a31 vdd pfet w=6u l=0.6u
+M5 mi m vdd vdd pfet w=6u l=0.6u
+M6 a61 mi vdd vdd pfet w=6u l=0.6u
+M7 s cb a61 vdd pfet w=6u l=0.6u
+M8 a76 CLK s vdd pfet w=3u l=0.6u
+M9 vdd Q a76 vdd pfet w=3u l=0.6u
+M10 gnd CLK cb gnd nfet w=6u l=0.6u
+M11 Q s vdd vdd pfet w=12u l=0.6u
+M12 b17 D gnd gnd nfet w=3u l=0.6u
+M13 m cb b17 gnd nfet w=3u l=0.6u
+M14 b31 CLK m gnd nfet w=3u l=0.6u
+M15 gnd mi b31 gnd nfet w=3u l=0.6u
+M16 mi m gnd gnd nfet w=3u l=0.6u
+M17 b61 mi gnd gnd nfet w=3u l=0.6u
+M18 s CLK b61 gnd nfet w=3u l=0.6u
+M19 b76 cb s gnd nfet w=3u l=0.6u
+M20 gnd Q b76 gnd nfet w=3u l=0.6u
+M21 Q s gnd gnd nfet w=6u l=0.6u
+.ends
+.subckt LATCHX1 CLK D Q vdd gnd
+M0 vdd CLK cb vdd pfet w=6u l=0.6u
+M1 a61 D vdd vdd pfet w=6u l=0.6u
+M2 s cb a61 vdd pfet w=6u l=0.6u
+M3 a76 CLK s vdd pfet w=3u l=0.6u
+M4 vdd Q a76 vdd pfet w=3u l=0.6u
+M5 Q s vdd vdd pfet w=12u l=0.6u
+M6 gnd CLK cb gnd nfet w=3u l=0.6u
+M7 b61 D gnd gnd nfet w=3u l=0.6u
+M8 s CLK b61 gnd nfet w=3u l=0.6u
+M9 b76 cb s gnd nfet w=3u l=0.6u
+M10 gnd Q b76 gnd nfet w=3u l=0.6u
+M11 Q s gnd gnd nfet w=6u l=0.6u
+.ends

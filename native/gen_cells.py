@@ -308,18 +308,25 @@ def nor3():
     spice.append(".subckt NOR3X1 A B C Y vdd gnd\nM0 n1 A vdd vdd pfet w=8u l=0.4u\nM1 n2 B n1 vdd pfet w=8u l=0.4u\nM2 Y C n2 vdd pfet w=8u l=0.4u\nM3 Y A gnd gnd nfet w=2u l=0.4u\nM4 Y B gnd gnd nfet w=2u l=0.4u\nM5 Y C gnd gnd nfet w=2u l=0.4u\n.ends")
 
 def bufx2():
+    # n3c compaction: gate-A input pad moved BELOW the first-stage NMOS (poly pad + m1 at y 1.2..2.0, left of the gnd strap), so the first
+    # stage drain diffusion loses its 0.6 L routing gap (drain 1.5 um instead of 2.4 um); gate-n pad shifted left over the gnd/vdd column
+    # (poly 0.6 from gate A), output contact gap 0.6 -> 0.2.  Internal node n: smaller drain junctions (~ -40 %), same m1 bar.
     name = 'BUFX2'; c = new(name, 4*SITE_W, well_y0=9.2)
     NY, PY = 3.2, 18.4
-    N = [('c','n',None,0), ('g','A',2,0.6), ('c','gnd',None,0), ('g','n',4,0), ('c','Y',None,0.6)]
-    P = [('c','n',None,0), ('g','A',4,0.6), ('c','vdd',None,0), ('g','n',8,0), ('c','Y',None,0.6)]
+    N = [('c','n',None,0), ('g','A',2,0), ('c','gnd',None,0), ('g','n',4,0), ('c','Y',None,0.2)]
+    P = [('c','n',None,0), ('g','A',4,0), ('c','vdd',None,0), ('g','n',8,0), ('c','Y',None,0.2)]
     cn, gn, _ = dstrip(c, 'n', N, 0.4, NY, clip_hi={'gnd': 5.6}); cp, gp, _ = dstrip(c, 'p', P, 0.4, PY, clip={'vdd': 12.2})
     assert [round(g[0],4) for g in gn] == [round(g[0],4) for g in gp]
     for a, b in zip(gn, gp): gate_bar(c, a[0], a[2]-GATE_EXT, b[3]+GATE_EXT)
     xn, xg, xy = cn[0][0], cn[1][0], cn[2][0]
     cm1(c, xn, NY, PY); cm1(c, xg, 0.0, 5.4); cm1(c, cp[1][0], 12.0, H); cm1(c, xy, NY, PY)
     pin(name, c, 'Y', xy-ACT_ENC, 10.4, xy+CONT+ACT_ENC, PY, 'OUTPUT')
-    onpad(c, gn[0][0], 7.4, name, 'A')
-    onpad(c, gn[1][0], 9.0); box(c, 'm1', xn-ACT_ENC, 9.0, gn[1][0]+0.6, 9.8)       # n -> gate of output inverter
+    ga = gn[0][0]                                                  # input pad below the NMOS: poly pad [ga-0.8, ga], contact + m1
+    box(c, 'poly', ga-0.8, 1.2, ga+POLY_W, 2.0); box(c, 'poly', ga, 1.9, ga+POLY_W, gn[0][2]-GATE_EXT+0.1)
+    box(c, 'pcon', ga-0.6, 1.4, ga-0.2, 1.8); box(c, 'm1', ga-0.8, 1.2, ga, 2.0); pin(name, c, 'A', ga-0.8, 1.2, ga, 2.0, 'INPUT')
+    gb = gn[1][0]                                                  # stage-2 gate pad shifted left (net n)
+    box(c, 'poly', gb-0.6, 9.0, gb+POLY_W, 9.8); box(c, 'pcon', gb-0.4, 9.2, gb, 9.6); box(c, 'm1', gb-0.6, 9.0, gb+0.2, 9.8)
+    box(c, 'm1', xn-ACT_ENC, 9.0, gb+0.2, 9.8)                     # n -> gate of output inverter
     spice.append(".subckt BUFX2 A Y vdd gnd\nM0 n A vdd vdd pfet w=4u l=0.4u\nM1 Y n vdd vdd pfet w=8u l=0.4u\nM2 n A gnd gnd nfet w=2u l=0.4u\nM3 Y n gnd gnd nfet w=4u l=0.4u\n.ends")
 
 # ---- DFFPOSX1 (work in progress, behind DFF=1) ----------------------------------------------------------------------
@@ -384,7 +391,7 @@ def dff(variant='a'):
     for (a, b) in zip(cn, cp):
         if a[1] == b[1] and a[1] not in ('gnd', 'vdd') and abs(a[0]-b[0]) < 1e-6: bars[a[1]] = a[0]
     # tracks (m2 centre y)
-    T = dict(Q=1.6, cb_lo=6.4, CLK_lo=8.0, m=9.4, mi=10.8, cb_hi=12.2, CLK_hi=13.6, s=17.8)
+    T = dict(Q=1.6, cb_lo=6.5, CLK_lo=7.9, m=9.3, mi=10.7, cb_hi=12.1, CLK_hi=13.6, s=17.8)   # n3c: cb/m/mi/CLK_lo tracks moved 0.1 (V1.5 via1-contact, fp5.drc:47)
     def padpoly(gx, yc): box(c, 'poly', gx-0.2, yc-0.4, gx+0.6, yc+0.4); box(c, 'pcon', gx, yc-0.2, gx+CONT, yc+0.2); box(c, 'm1', gx-0.2, yc-0.4, gx+0.6, yc+0.4)
     def via(x, yc): box(c, 'v1', x, yc-0.2, x+CONT, yc+0.2); box(c, 'm1', x-0.2, yc-0.4, x+0.6, yc+0.4)
     def m1v(gx, y0, y1): box(c, 'm1', gx-0.2, y0, gx+0.6, y1)
@@ -581,7 +588,9 @@ for k in (1, 2): fill(k)
 tie(True); tie(False); inv(1); inv(2); nand2(); nor2(); bufx2()
 if ALL: nand3(); nor3(); oai21(); aoi21(); mux2()
 if ALL: xor2(); xor2(True)
+NC = os.environ.get('NCELLS', '').split(',')
 if ALL: dff('a'); dff('s'); dffr()
+if not ALL and 'DFFPOSX1' in NC: dff('a')
 CLK_N1 = float(os.environ.get('CLK_N1', 2)); CLK_P1 = float(os.environ.get('CLK_P1', 6.4))
 # ---- drive-strength variants (2026-12-24): INVX4/X8, BUFX4/X8, NAND2X2, NOR2X2, CLKBUFX2/X4 ------------------------------------
 def _width(N, x0=0.4):
@@ -897,6 +906,7 @@ M10 gnd Q b76 gnd nfet w=2u l=0.4u
 M11 Q s gnd gnd nfet w=4u l=0.4u
 .ends""")
 if ALL: dffs(); latch()
+if not ALL and 'LATCHX1' in NC: latch()
 
 # ==== L3: HAX1, FAX1 (composed from XOR2X1 / AND2X1 / AOI22X1 / INVX1, bottom/top metal2 tracks chosen by a small backtracking router) ====
 def route_nets(c, name, nets, tracks=tuple(round(1.2+0.2*i, 2) for i in range(27)) + (16.6, 17.0, 17.4, 17.8, 18.2, 18.6)):

@@ -1,0 +1,129 @@
+OpenROAD v2.0-17598-ga008522d8 
+Features included (+) or not (-): +Charts +GPU +GUI +Python : None
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ODB-0227] LEF file: <home>/pdks/fp5/fp5A/libs.ref/fp5_osu/techlef/fp5_osu_tech.lef, created 10 layers, 2 vias
+[INFO ODB-0227] LEF file: <home>/pdks/fp5/native/fp5n_cells.lef, created 11 library cells
+Startpoint: u3 (positive level-sensitive latch clocked by en)
+Endpoint: ql (output port clocked by clk)
+Path Group: clk
+Path Type: max
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock en (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.68    0.68   time given to startpoint
+   0.00    0.68 ^ u3/D (LATCHX1)
+   0.47    1.15 ^ u3/Q (LATCHX1)
+   0.00    1.15 ^ ql (out)
+           1.15   data arrival time
+
+  10.00   10.00   clock clk (rise edge)
+   0.00   10.00   clock network delay (ideal)
+   0.00   10.00   clock reconvergence pessimism
+  -1.00    9.00   output external delay
+           9.00   data required time
+---------------------------------------------------------
+           9.00   data required time
+          -1.15   data arrival time
+---------------------------------------------------------
+           7.85   slack (MET)
+
+
+Startpoint: u1 (rising edge-triggered flip-flop clocked by clk)
+Endpoint: u3 (positive level-sensitive latch clocked by en)
+Path Group: en
+Path Type: max
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00 ^ u1/CLK (DFFPOSX1)
+   0.55    0.55 v u1/Q (DFFPOSX1)
+   0.13    0.68 ^ u2/Y (INVX1)
+   0.00    0.68 ^ u3/D (LATCHX1)
+           0.68   data arrival time
+
+   0.00    0.00   clock en (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00   clock reconvergence pessimism
+           0.00 ^ u3/CLK (LATCHX1)
+   0.68    0.68   time borrowed from endpoint
+           0.68   data required time
+---------------------------------------------------------
+           0.68   data required time
+          -0.68   data arrival time
+---------------------------------------------------------
+           0.00   slack (MET)
+
+Time Borrowing Information
+--------------------------------------------
+en pulse width                         10.00
+library setup time                     -0.45
+--------------------------------------------
+max time borrow                         9.55
+actual time borrow                      0.68
+--------------------------------------------
+
+
+Startpoint: u3 (positive level-sensitive latch clocked by en)
+Endpoint: ql (output port clocked by clk)
+Path Group: clk
+Path Type: min
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock en (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00 ^ u3/CLK (LATCHX1)
+   0.39    0.39 ^ u3/Q (LATCHX1)
+   0.00    0.39 ^ ql (out)
+           0.39   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00   clock reconvergence pessimism
+  -1.00   -1.00   output external delay
+          -1.00   data required time
+---------------------------------------------------------
+          -1.00   data required time
+          -0.39   data arrival time
+---------------------------------------------------------
+           1.39   slack (MET)
+
+
+Startpoint: u1 (rising edge-triggered flip-flop clocked by clk)
+Endpoint: u3 (positive level-sensitive latch clocked by en)
+Path Group: en
+Path Type: min
+
+  Delay    Time   Description
+---------------------------------------------------------
+  10.00   10.00   clock clk (rise edge)
+   0.00   10.00   clock network delay (ideal)
+   0.00   10.00 ^ u1/CLK (DFFPOSX1)
+   0.43   10.43 ^ u1/Q (DFFPOSX1)
+   0.13   10.56 v u2/Y (INVX1)
+   0.00   10.56 v u3/D (LATCHX1)
+          10.56   data arrival time
+
+  10.00   10.00   clock en (fall edge)
+   0.00   10.00   clock network delay (ideal)
+   0.00   10.00   clock reconvergence pessimism
+          10.00 v u3/CLK (LATCHX1)
+  -0.42    9.58   library hold time
+           9.58   data required time
+---------------------------------------------------------
+           9.58   data required time
+         -10.56   data arrival time
+---------------------------------------------------------
+           0.99   slack (MET)
+
+
+Cell type report:                       Count       Area
+  Buffer                                    2     576.00
+  Inverter                                  1     144.00
+  Sequential cell                           2    1944.00
+  Total                                     5    2664.00

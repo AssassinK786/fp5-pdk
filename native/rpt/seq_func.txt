@@ -1,0 +1,14 @@
+t=   14 ns  DFF q= 5.00 exp 1  LATCH q= 5.00 exp 1  ok
+t=   19 ns  DFF q= 5.00 exp 1  LATCH q= 5.00 exp 1  ok
+t=   22 ns  DFF q= 5.00 exp 1  LATCH q= 5.00 exp 1  ok
+t=   28 ns  DFF q= 5.00 exp 1  LATCH q= 5.00 exp 1  ok
+t=   33 ns  DFF q= 0.00 exp 0  LATCH q= 0.00 exp 0  ok
+t= 35.5 ns  DFF q= 0.00 exp 0  LATCH q= 0.00 exp 0  ok
+t=   39 ns  DFF q= 0.00 exp 0  LATCH q= 5.00 exp 1  ok
+t=   43 ns  DFF q= 0.00 exp 0  LATCH q= 5.00 exp 1  ok
+t=   46 ns  DFF q= 0.00 exp 0  LATCH q= 5.00 exp 1  ok
+t=   49 ns  DFF q= 0.00 exp 0  LATCH q= 5.00 exp 1  ok
+t=   55 ns  DFF q= 0.00 exp 0  LATCH q= 0.00 exp 0  ok
+t=   58 ns  DFF q= 0.00 exp 0  LATCH q= 0.00 exp 0  ok
+t=   61 ns  DFF q=-0.00 exp 0  LATCH q= 0.00 exp 0  ok
+FUNCTION PASS

@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""FP35 native cells - Liberty first pass (tt, 3.3 V, 27 C).  Same ngspice setup as ../spice/speed.py:
+schematic netlist fp35n_cells.spice + estimated AS/AD/PS/PD, no wire parasitics.  Units follow the kit OSU .lib (ns, pF, 20-80 % slews,
+50 % delays; table index_1 = load pF, index_2 = input slew ns)."""
+import os, re, subprocess, sys, itertools
+from multiprocessing import Pool
+D = os.path.dirname(os.path.abspath(__file__)); N = os.path.dirname(D)
+# corner option: --corner tt|ss|ff (default tt). ss/ff use the kit OSU .lib conditions (ss 3.0 V 25 C, ff 3.6 V 25 C)
+CORNERS = {'tt': (3.3, 27, '3p3v', '27c'), 'ss': (3.0, 25, '3p0v', '25c'), 'ff': (3.6, 25, '3p6v', '25c')}
+CORNER = 'tt'
+if '--corner' in sys.argv: CORNER = sys.argv[sys.argv.index('--corner')+1]
+V, TEMP, VTAG, TTAG = CORNERS[CORNER]; H = V/2
+LIBNAME = f'fp35n_{CORNER}_{VTAG}_{TTAG}'
+W = os.path.join(D, 'work' if CORNER == 'tt' else 'work_' + CORNER); os.makedirs(W, exist_ok=True)
+MOD = os.path.expanduser('~/pdks/fp35/models/fp35.lib')
+LOADS = [0.015, 0.04, 0.08, 0.2, 0.4]          # pF
+SLEWS = [0.06, 0.18, 0.42, 0.6, 1.2]           # ns (20-80)
+CSL = [0.06, 0.6]                              # constraint table axes (clk slew, D slew)
+FUN = {'INVX1': ('Y', lambda a: 1-a['A']), 'INVX2': ('Y', lambda a: 1-a['A']), 'BUFX2': ('Y', lambda a: a['A']),
+ 'NAND2X1': ('Y', lambda a: 1-(a['A'] & a['B'])), 'NOR2X1': ('Y', lambda a: 1-(a['A'] | a['B'])),
+ 'NAND3X1': ('Y', lambda a: 1-(a['A'] & a['B'] & a['C'])), 'NOR3X1': ('Y', lambda a: 1-(a['A'] | a['B'] | a['C'])),
+ 'AOI21X1': ('Y', lambda a: 1-((a['A'] & a['B']) | a['C'])), 'OAI21X1': ('Y', lambda a: 1-((a['A'] | a['B']) & a['C'])),
+ 'MUX2X1': ('Y', lambda a: 1-(a['A'] if a['S'] else a['B'])), 'XOR2X1': ('Y', lambda a: a['A'] ^ a['B']),
+ 'XNOR2X1': ('Y', lambda a: 1-(a['A'] ^ a['B']))}
+FSTR = {'INVX1': '!A', 'INVX2': '!A', 'BUFX2': 'A', 'NAND2X1': '!(A&B)', 'NOR2X1': '!(A|B)', 'NAND3X1': '!(A&B&C)', 'NOR3X1': '!(A|B|C)',
+ 'AOI21X1': '!((A&B)|C)', 'OAI21X1': '!((A|B)&C)', 'MUX2X1': '!((S&A)|(!S&B))', 'XOR2X1': '(A^B)', 'XNOR2X1': '!(A^B)'}
+def parse_net():
+    cells = {}; cur = None; out = []
+    for l in open(os.path.join(N, 'fp35n_cells.spice')):
+        m = re.match(r'\.subckt (\w+) (.*)', l)
+        if m: cur = m.group(1); cells[cur] = [p for p in m.group(2).split() if p not in ('vdd', 'gnd')]
+        l = l.strip()
+        m = re.match(r'(M\w+ .* (?:nfet|pfet)) w=([\d.]+)u l=([\d.]+)u', l)
+        if m:
+            w = float(m.group(2)); mod = 'fp35n' if 'nfet' in m.group(1) else 'fp35p'
+            l = re.sub(r'nfet|pfet', mod, m.group(1)) + f' w={w}u l={m.group(3)}u as={w*0.9:.3g}p ad={w*0.9:.3g}p ps={2*(w+0.9):.3g}u pd={2*(w+0.9):.3g}u'
+        out.append(l + '\n')
+    # P5: DFFRX1 timing/power decks use the 4-pin wrapper (RN tied to vdd); reset arcs use DFFRX1_core directly
+    out = [l.replace('.subckt DFFRX1 ', '.subckt DFFRX1_core ') for l in out]
+    out.append('.subckt DFFRX1 CLK D Q vdd gnd\nX0 CLK D vdd Q vdd gnd DFFRX1_core\n.ends\n')
+    cells['DFFRX1'] = ['CLK', 'D', 'Q']
+    p = os.path.join(W, 'cells.sp'); open(p, 'w').writelines(out); return cells, p
+CELLS, NETLIST = parse_net()
+# 2026-12-24 drive strengths: new cells (same functions as the X1/X2 cells); --only A,B,.. characterises just these cells and writes lib/<LIB>.newcells (spliced by splice_ds.py)
+for _c in ('INVX4', 'INVX8'): FUN[_c] = ('Y', lambda a: 1-a['A']); FSTR[_c] = '!A'
+for _c in ('BUFX4', 'BUFX8', 'CLKBUFX2', 'CLKBUFX4'): FUN[_c] = ('Y', lambda a: a['A']); FSTR[_c] = 'A'
+FUN['NAND2X2'] = ('Y', lambda a: 1-(a['A'] & a['B'])); FSTR['NAND2X2'] = '!(A&B)'
+FUN['NOR2X2'] = ('Y', lambda a: 1-(a['A'] | a['B'])); FSTR['NOR2X2'] = '!(A|B)'
+# 2026-12-24 L-batch (L1): AND2X1 OR2X1 AOI22X1 OAI22X1
+FUN['AND2X1'] = ('Y', lambda a: a['A'] & a['B']); FSTR['AND2X1'] = '(A&B)'
+FUN['OR2X1'] = ('Y', lambda a: a['A'] | a['B']); FSTR['OR2X1'] = '(A|B)'
+FUN['AOI22X1'] = ('Y', lambda a: 1-((a['A'] & a['B']) | (a['C'] & a['D']))); FSTR['AOI22X1'] = '!((A&B)|(C&D))'
+FUN['OAI22X1'] = ('Y', lambda a: 1-((a['A'] | a['B']) & (a['C'] | a['D']))); FSTR['OAI22X1'] = '!((A|B)&(C|D))'
+# 2026-12-25 C-batch (C2): NAND4X1 NOR4X1 AOI211X1 OAI211X1, (C4) MUX4X1
+FUN['NAND4X1'] = ('Y', lambda a: 1-(a['A'] & a['B'] & a['C'] & a['D'])); FSTR['NAND4X1'] = '!(A&B&C&D)'
+FUN['NOR4X1'] = ('Y', lambda a: 1-(a['A'] | a['B'] | a['C'] | a['D'])); FSTR['NOR4X1'] = '!(A|B|C|D)'
+FUN['AOI211X1'] = ('Y', lambda a: 1-((a['A'] & a['B']) | a['C'] | a['D'])); FSTR['AOI211X1'] = '!((A&B)|C|D)'
+FUN['OAI211X1'] = ('Y', lambda a: 1-((a['A'] | a['B']) & a['C'] & a['D'])); FSTR['OAI211X1'] = '!((A|B)&C&D)'
+FUN['MUX4X1'] = ('Y', lambda a: [a['A'], a['B'], a['C'], a['D']][a['S1']*2 + a['S0']]); FSTR['MUX4X1'] = '((!S1&!S0&A)|(!S1&S0&B)|(S1&!S0&C)|(S1&S0&D))'
+ONLY = sys.argv[sys.argv.index('--only')+1].split(',') if '--only' in sys.argv else None
+if ONLY:
+    CELLS = {c: p for c, p in CELLS.items() if c in ONLY}
+    W = os.path.join(D, 'work_ds' + ('' if CORNER == 'tt' else '_' + CORNER)); os.makedirs(W, exist_ok=True)
+    NETLIST = os.path.join(W, 'cells.sp'); parse_net.__globals__['W'] = W; parse_net()
+def lefarea():
+    a = {}; cur = None
+    for l in open(os.path.join(N, 'fp35n_cells.lef')):
+        m = re.match(r'MACRO (\w+)', l)
+        if m: cur = m.group(1)
+        m = re.match(r'\s*SIZE ([\d.]+) BY ([\d.]+)', l)
+        if m and cur: a[cur] = round(float(m.group(1))*float(m.group(2)), 3)
+    return a
+def run(name, body):
+    deck = f'* {name}\n.lib "{MOD}" {CORNER}\n.include {NETLIST}\n.temp {TEMP}\n.option method=gear reltol=1e-4 abstol=1e-13 vntol=1e-6\nvdd vdd 0 {V}\n' + body + '\n.end\n'
+    f = os.path.join(W, name + '.cir'); open(f, 'w').write(deck)
+    r = subprocess.run(['nice', '-n', '19', 'ngspice', '-b', f], capture_output=True, text=True, env=dict(os.environ, OMP_WAIT_POLICY='passive'))
+    res = {}
+    for m in re.finditer(r'^(\w+)\s*=\s*([-+0-9.eE]+)', r.stdout, re.M): res[m.group(1).lower()] = float(m.group(2))
+    open(os.path.join(W, name + '.log'), 'w').write(r.stdout[-3000:] + r.stderr[-500:])
+    return res
+def pwl_edge(v0, v1, t0, tt):  # helper string pieces
+    return f'{t0}n {v0} {t0+tt:.4f}n {v1}'
+def ramp_tt(slew): return slew/0.6
+# ---------------- combinational arcs
+def arc_job(args):
+    cell, pin, side = args
+    ins = [p for p in CELLS[cell] if p != 'Y']; fn = FUN[cell][1]
+    a0 = dict(side); a0[pin] = 0; a1 = dict(side); a1[pin] = 1
+    y0, y1 = fn(a0), fn(a1)
+    b = ''; k = 0; keys = []
+    for i, ld in enumerate(LOADS):
+        for j, sl in enumerate(SLEWS):
+            tt = ramp_tt(sl)
+            b += f'vin{k} in{k} 0 pwl(0 0 2n 0 {2+tt:.4f}n {V} 42n {V} {42+tt:.4f}n 0)\n'
+            conn = ' '.join(f'in{k}' if p == pin else ('vdd' if side[p] else '0') for p in ins)
+            b += f'x{k} {conn} y{k} vdd 0 {cell}\ncl{k} y{k} 0 {ld}p\n'
+            ea, eb = ('rise', 'fall') if y1 > y0 else ('fall', 'rise')   # out edge for input rise (a) / input fall (b)
+            lo, hi = 0.2*V, 0.8*V
+            b += f'.meas tran da{k} trig v(in{k}) val={H} rise=1 targ v(y{k}) val={H} cross=1\n'
+            b += f'.meas tran db{k} trig v(in{k}) val={H} fall=1 targ v(y{k}) val={H} cross=2\n'
+            for tag, e in (('a', ea), ('b', eb)):
+                t1, t2 = (lo, hi) if e == 'rise' else (hi, lo)
+                b += f'.meas tran s{tag}{k} trig v(y{k}) val={t1} {e}=1 targ v(y{k}) val={t2} {e}=1\n'
+            keys.append((i, j, k)); k += 1
+    b += '.tran 25p 90n\n'
+    r = run(f'{cell}_{pin}_' + ''.join(str(side[p]) for p in ins if p != pin), b)
+    out = {}
+    for i, j, k in keys:
+        ea, eb = ('rise', 'fall') if y1 > y0 else ('fall', 'rise')
+        for tag, e in (('a', ea), ('b', eb)):
+            d, s = r.get(f'd{tag}{k}'), r.get(f's{tag}{k}')
+            out[(e, i, j)] = (d, s)
+    return (cell, pin, tuple(sorted(side.items())), y1 > y0, out)
+def comb_arcs():
+    jobs = []
+    for cell, (o, fn) in FUN.items():
+        if cell not in CELLS: continue
+        ins = [p for p in CELLS[cell] if p != 'Y']
+        for pin in ins:
+            others = [p for p in ins if p != pin]
+            for vals in itertools.product((0, 1), repeat=len(others)):
+                side = dict(zip(others, vals)); a0 = dict(side); a0[pin] = 0; a1 = dict(side); a1[pin] = 1
+                if fn(a0) != fn(a1): jobs.append((cell, pin, side))
+    return jobs
+# ---------------- sequential
+def dffq_job(cell):
+    b = ''; keys = []; k = 0
+    b += f'vd d 0 pwl(0 0 8n 0 8.1n {V} 35n {V} 35.1n 0)\n'
+    for i, ld in enumerate(LOADS):
+        for j, sl in enumerate(SLEWS):
+            tt = ramp_tt(sl)
+            def pulse(t): return f'{t}n 0 {t+tt:.4f}n {V} {t+9:.4f}n {V} {t+9+tt:.4f}n 0'
+            b += f'vc{k} c{k} 0 pwl(0 0 3n 0 {3+tt:.4f}n {V} {12+tt:.4f}n {V} {12+2*tt:.4f}n 0 {15}n 0 {15+tt:.4f}n {V} {24+tt:.4f}n {V} {24+2*tt:.4f}n 0 {40}n 0 {40+tt:.4f}n {V} {49+tt:.4f}n {V} {49+2*tt:.4f}n 0)\n'
+            b += f'x{k} c{k} d q{k} vdd 0 {cell}\ncl{k} q{k} 0 {ld}p\n'
+            e = 40 + ramp_tt(sl)/2  # unused
+            b += f'.meas tran dr{k} trig v(c{k}) val={H} rise=2 targ v(q{k}) val={H} rise=1 td=10n\n'
+            b += f'.meas tran df{k} trig v(c{k}) val={H} rise=3 targ v(q{k}) val={H} fall=1 td=10n\n'
+            b += f'.meas tran sr{k} trig v(q{k}) val={0.2*V} rise=1 targ v(q{k}) val={0.8*V} rise=1\n'
+            b += f'.meas tran sf{k} trig v(q{k}) val={0.8*V} fall=1 targ v(q{k}) val={0.2*V} fall=1\n'
+            keys.append((i, j, k)); k += 1
+    b += '.tran 25p 80n\n'
+    r = run(f'{cell}_cq', b)
+    return cell, {(i, j): (r.get(f'dr{k}'), r.get(f'sr{k}'), r.get(f'df{k}'), r.get(f'sf{k}')) for i, j, k in keys}
+def cons_run(cell, kind, t, cs, ds, nm):
+    ctt, dtt = ramp_tt(cs), ramp_tt(ds); e = 15 + ctt/2
+    clk = f'vclk clk 0 pwl(0 0 5n 0 {5+ctt:.4f}n {V} 10n {V} {10+ctt:.4f}n 0 15n 0 {15+ctt:.4f}n {V} 20n {V} {20+ctt:.4f}n 0 25n 0 {25+ctt:.4f}n {V} 30n {V} {30+ctt:.4f}n 0)\n'
+    def ramp(tc, a, bb): return f'{tc-dtt/2:.4f}n {a} {tc+dtt/2:.4f}n {bb}'
+    if kind in ('setR', 'cq'):
+        td = 8 if kind == 'cq' else e - t*1e9
+        d = f'vd d 0 pwl(0 0 {ramp(td,0,V)} 18n {V} 18.3n 0)\n'
+    elif kind == 'setF': d = f'vd d 0 pwl(0 {V} {ramp(e-t*1e9,V,0)})\n'
+    elif kind == 'holdR': d = f'vd d 0 pwl(0 0 {ramp(e+t*1e9,0,V)})\n'
+    else: d = f'vd d 0 pwl(0 {V} {ramp(e+t*1e9,V,0)})\n'
+    b = clk + d + f'x1 clk d q vdd 0 {cell}\ncl q 0 0.08p\n.tran 10p 29n\n'
+    if kind in ('cq', 'setR'): b += f'.meas tran cqr trig v(clk) val={H} rise=2 targ v(q) val={H} rise=1 td=10n\n.meas tran qa find v(q) at=22n\n'
+    if kind == 'cq': b += f'.meas tran cqf trig v(clk) val={H} rise=3 targ v(q) val={H} fall=1 td=10n\n'
+    if kind == 'setF': b += f'.meas tran cqf trig v(clk) val={H} rise=2 targ v(q) val={H} fall=1 td=10n\n.meas tran qa find v(q) at=22n\n'
+    if kind.startswith('hold'): b += '.meas tran qa find v(q) at=22n\n'
+    return run(f'{cell}_{kind}_{nm}_{cs}_{ds}', b)
+def bisect(cell, kind, nom, lo, hi, cs, ds, n=10):
+    key = 'cqr' if kind == 'setR' else 'cqf'
+    def ok(t):
+        r = cons_run(cell, kind, t, cs, ds, 'b'); q = r.get('qa')
+        if q is None: return False
+        if kind == 'setR': return q > 0.9*V and key in r and r[key] <= 1.1*nom
+        if kind == 'setF': return q < 0.1*V and key in r and r[key] <= 1.1*nom
+        if kind == 'holdR': return q < 0.1*V
+        return q > 0.9*V
+    if not ok(hi): return None
+    grid = [hi - (hi-lo)*g/14 for g in range(15)]      # coarse scan downward from the safe side: first failure ends the passing run
+    good = hi; bad = None
+    for t in grid[1:]:
+        if ok(t): good = t
+        else: bad = t; break
+    if bad is None: return lo
+    for _ in range(n):
+        m = (good+bad)/2
+        if ok(m): good = m
+        else: bad = m
+    return good
+def cons_job(args):
+    cell, cs, ds = args
+    r = cons_run(cell, 'cq', 0, cs, ds, 'n'); nr = r['cqr']; nf = cons_run(cell, 'setF', 3e-9, cs, ds, 'n').get('cqf', r['cqf'])
+    res = {}
+    for kind, nom, lo, hi in (('setR', nr, -0.5e-9, 3e-9), ('setF', nf, -0.5e-9, 3e-9), ('holdR', None, -1.5e-9, 2e-9), ('holdF', None, -1.5e-9, 2e-9)):
+        res[kind] = bisect(cell, kind, nom, lo, hi, cs, ds)
+    return cell, cs, ds, res
+# ---------------- pin caps
+def cap_job(args):
+    cell, pin = args
+    ins = CELLS[cell]; outp = [p for p in ins if p in ('Y', 'Q')][0]; ip = [p for p in ins if p != outp]
+    seq = cell.startswith('DFF'); res = []
+    if seq: sides = [{p: 0 for p in ip if p != pin}]
+    else:
+        fn = FUN[cell][1]; o = [p for p in ip if p != pin]; sides = []
+        for vals in itertools.product((0, 1), repeat=len(o)):
+            s = dict(zip(o, vals)); a0 = dict(s); a0[pin] = 0; a1 = dict(s); a1[pin] = 1
+            if fn(a0) != fn(a1): sides.append(s)
+    for si, s in enumerate(sides):
+        b = f'vc {pin}_n 0 pwl(0 0 1n 0 2n {V} 5n {V} 6n 0)\n'
+        conn = ' '.join(f'{pin}_n' if p == pin else ('vdd' if s.get(p) else '0') if p != outp else 'out' for p in ins)
+        b += f'x1 {conn} vdd 0 {cell}\n.tran 5p 9n\n.meas tran qup integ i(vc) from=0.9n to=3n\n.meas tran qdn integ i(vc) from=4.9n to=7.5n\n'
+        r = run(f'cap_{cell}_{pin}_{si}', b); res += [abs(r['qup'])/V*1e12, abs(r['qdn'])/V*1e12]   # pF
+    return cell, pin, (min(res), max(res), sum(res)/len(res))
+
+# ---------------- power: leakage + internal energy (separate decks with per-instance rails; timing decks untouched)
+FOLD = []; PRUN = {}; LAST = {}; PREV = {}
+def prun(name, body, opts='reltol=1e-4 abstol=1e-13 vntol=1e-6'):
+    deck = f'* {name}\n.lib "{MOD}" {CORNER}\n.include {NETLIST}\n.temp {TEMP}\n.option method=gear {opts}\n' + body + '\n.end\n'
+    f = os.path.join(W, 'pw_' + name + '.cir'); open(f, 'w').write(deck)
+    r = subprocess.run(['nice', '-n', '19', 'ngspice', '-b', f], capture_output=True, text=True, env=dict(os.environ, OMP_WAIT_POLICY='passive'))
+    res = {}
+    for m in re.finditer(r'^(\w+)\s*=\s*([-+0-9.eE]+)', r.stdout, re.M): res[m.group(1).lower()] = float(m.group(2))
+    open(os.path.join(W, 'pw_' + name + '.log'), 'w').write(r.stdout[-2000:] + r.stderr[-500:])
+    return res
+def leak_job(cell):
+    ins = [p for p in CELLS[cell] if p not in ('Y', 'Q')]; seq = cell.startswith('DFF'); b = ''; n = 0
+    if not seq:
+        for st in itertools.product((0, 1), repeat=len(ins)):
+            b += f'vv{n} vd{n} 0 {V}\n'
+            conn = ' '.join(f'i{n}_{p}' for p in ins) + (' ' if ins else '') + f'o{n}'
+            for p, v in zip(ins, st): b += f'vi{n}_{p} i{n}_{p} 0 {V*v}\n'
+            b += f'x{n} {conn} vd{n} 0 {cell}\n.meas dc l{n} find i(vv{n}) at=0\n'; n += 1
+        b += 'vsw sw 0 0\n.dc vsw 0 1 1\n'
+        vs = leak_gmin0(cell, b, n)
+        return cell, sum(vs)/len(vs), vs
+    # DFF: settled transient per state (clk,d,q): load q with a clock pulse (d=q), then set clk=c, d=d and hold 100 ms; leakage = mean i(vdd) over the tail
+    # (the DC op of the dynamic master/slave nodes is ill-defined). gmin extrapolated to 0 as for the combinational cells.
+    for c in (0, 1):
+        for d in (0, 1):
+            for q in (0, 1):
+                tr = 0.1
+                cpwl = f'pwl(0 0 10n 0 {10+tr}n {V} ' + ('30n %g 30.1n 0 100000000n 0)' % V if c == 0 else '100000000n %g)' % V)
+                dpwl = f'pwl(0 {V*q} 50n {V*q} 50.1n {V*d} 100000000n {V*d})'
+                b += f'vv{n} vd{n} 0 {V}\nvc{n} c{n} 0 {cpwl}\nvsd{n} d{n} 0 {dpwl}\nx{n} c{n} d{n} q{n} vd{n} 0 {cell}\n'
+                b += f'.meas tran l{n} avg i(vv{n}) from=80m to=100m\n.meas tran m{n} avg i(vv{n}) from=50m to=70m\n'; n += 1
+    b += '.tran 1n 100m 0 500u\n'
+    vs = leak_gmin0(cell, b, n, tran=True)
+    return cell, sum(vs)/len(vs), vs
+def leak_gmin0(cell, b, n, tran=False):
+    # ngspice's gmin (1e-12 S default) across every junction is comparable to the real pA-level leakage and floating latch nodes need it to converge:
+    # run gmin = 1e-14 and 1e-13 and extrapolate linearly to gmin = 0 (leak(g) = L0 + a*g): L0 = (10*L(1e-14) - L(1e-13))/9
+    L = {}
+    for g in ('1e-14', '1e-13'):
+        r = prun(f'leak_{cell}_g{g}', b, (f'reltol=1e-4 abstol=1e-15 vntol=1e-7 gmin={g}' if tran else f'reltol=1e-4 abstol=1e-14 vntol=1e-6 gmin={g}'))
+        L[g] = [-r['l%d' % i]*V*1e9 for i in range(n)]
+        if tran: LAST[g] = [-r['m%d' % i]*V*1e9 for i in range(n)]
+    if tran: PREV[cell] = [(10*a - c)/9 for a, c in zip(LAST['1e-14'], LAST['1e-13'])]
+    return [max((10*a - c)/9, 0.0) for a, c in zip(L['1e-14'], L['1e-13'])]
+def parc_job(args):
+    cell, pin, side = args
+    ins = [p for p in CELLS[cell] if p != 'Y']; fn = FUN[cell][1]
+    a0 = dict(side); a0[pin] = 0; a1 = dict(side); a1[pin] = 1; y0, y1 = fn(a0), fn(a1)
+    ea, eb = ('rise', 'fall') if y1 > y0 else ('fall', 'rise'); b = ''; keys = []; k = 0
+    for i, ld in enumerate(LOADS):
+        for j, sl in enumerate(SLEWS):
+            tt = ramp_tt(sl)
+            b += f'vv{k} vd{k} 0 {V}\nvin{k} in{k} 0 pwl(0 0 2n 0 {2+tt:.4f}n {V} 42n {V} {42+tt:.4f}n 0)\n'
+            conn = ' '.join(f'in{k}' if p == pin else ('vd%d' % k if side[p] else '0') for p in ins)
+            b += f'x{k} {conn} y{k} vd{k} 0 {cell}\ncl{k} y{k} 0 {ld}p\n'
+            b += f'.meas tran ea{k} integ i(vv{k}) from=1.9n to=40n\n.meas tran eb{k} integ i(vv{k}) from=41.9n to=90n\n'
+            keys.append((i, j, k)); k += 1
+    b += '.tran 25p 90n\n'
+    r = prun(f'{cell}_{pin}_' + ''.join(str(side[p]) for p in ins if p != pin), b)
+    out = {}
+    for i, j, k in keys:
+        raw = {}
+        for tag, e in (('a', ea), ('b', eb)):
+            raw[e] = -r['e%s%d' % (tag, k)]*V*1e12       # pJ drawn from vdd over the window of this input edge
+        # Miller/gate-drain coupling: a fast input edge couples charge through Cgd onto the output (overshoot above vdd on an output-fall edge)
+        # and that charge is returned to vdd, so the fall-edge integral can be slightly negative; the opposite edge pays the same amount back.
+        # Fold: move the negative part onto the rise edge (the full-cycle energy rise+fall is conserved), so fall >= 0 and no clamping loses energy.
+        if raw['fall'] < 0:
+            open(os.path.join(W, 'fold.log'), 'a').write(f'{cell} {pin} side={side} load_idx={i} slew_idx={j} fall_raw_pJ={raw["fall"]:.5f}\n'); raw['rise'] += raw['fall']; raw['fall'] = 0.0
+        out[('rise', i, j)] = raw['rise'] - LOADS[i]*V*V    # rise: minus C*V^2 (kit convention: flat in load)
+        out[('fall', i, j)] = raw['fall']
+    return cell, pin, out
+def dffp_job(cell):
+    b = ''; n = 0; keys = []
+    for j, sl in enumerate(SLEWS):          # clock-only (Q not toggling): D=Q static, states 0 and 1; an init clock pulse first loads Q=D (DC op leaves Q arbitrary), measured edges are the 2nd pulse
+        tt = ramp_tt(sl)
+        for st in (0, 1):
+            b += f'vv{n} vd{n} 0 {V}\nvc{n} c{n} 0 pwl(0 0 3n 0 {3+tt:.4f}n {V} 18n {V} {18+tt:.4f}n 0 30n 0 {30+tt:.4f}n {V} 50n {V} {50+tt:.4f}n 0 70n 0)\nvd_{n} d{n} 0 {V*st}\nx{n} c{n} d{n} q{n} vd{n} 0 {cell}\n'
+            b += f'.meas tran cr{n} integ i(vv{n}) from=29.9n to=49n\n.meas tran cf{n} integ i(vv{n}) from=49.9n to=69n\n'; keys.append(('clk', j, n, st)); n += 1
+        b += f'vv{n} vd{n} 0 {V}\nvc{n} c{n} 0 0\nvd_{n} d{n} 0 pwl(0 0 5n 0 {5+tt:.4f}n {V} 20n {V} {20+tt:.4f}n 0)\nx{n} c{n} d{n} q{n} vd{n} 0 {cell}\n'
+        b += f'.meas tran dr{n} integ i(vv{n}) from=4.9n to=19n\n.meas tran df{n} integ i(vv{n}) from=19.9n to=34n\n'; keys.append(('d', j, n, 0)); n += 1
+    b += '.tran 25p 72n\n'
+    r = prun(f'{cell}_clkd', b)
+    E = lambda key: -r[key]*V*1e12
+    cs = {st: {'rise': [E('cr%d' % n) for t, j, n, s_ in keys if t == 'clk' and s_ == st], 'fall': [E('cf%d' % n) for t, j, n, s_ in keys if t == 'clk' and s_ == st]} for st in (0, 1)}
+    clk = {e: [(cs[0][e][j] + cs[1][e][j])/2 for j in range(len(SLEWS))] for e in ('rise', 'fall')}
+    clk['rise0'] = cs[0]['rise']; clk['rise1'] = cs[1]['rise']; clk['by_state'] = cs
+    dpin = {'rise': [E('dr%d' % n) for t, j, n, s_ in keys if t == 'd'], 'fall': [E('df%d' % n) for t, j, n, s_ in keys if t == 'd']}
+    # Q toggling at the clock edge (same deck pattern as dffq_job; windows = single clock edge)
+    b = f'vd d 0 pwl(0 0 8n 0 8.1n {V} 35n {V} 35.1n 0)\n'; k = 0; kk = []
+    for i, ld in enumerate(LOADS):
+        for j, sl in enumerate(SLEWS):
+            tt = ramp_tt(sl)
+            b += f'vv{k} vd{k} 0 {V}\nvc{k} c{k} 0 pwl(0 0 3n 0 {3+tt:.4f}n {V} {12+tt:.4f}n {V} {12+2*tt:.4f}n 0 15n 0 {15+tt:.4f}n {V} {24+tt:.4f}n {V} {24+2*tt:.4f}n 0 40n 0 {40+tt:.4f}n {V} {49+tt:.4f}n {V} {49+2*tt:.4f}n 0)\n'
+            b += f'x{k} c{k} d q{k} vd{k} 0 {cell}\ncl{k} q{k} 0 {ld}p\n'
+            b += f'.meas tran qr{k} integ i(vv{k}) from=14.9n to=23n\n.meas tran qf{k} integ i(vv{k}) from=39.9n to=48n\n'; kk.append((i, j, k)); k += 1
+    b += '.tran 25p 60n\n'
+    r2 = prun(f'{cell}_q', b)
+    q = {}
+    for i, j, k in kk:
+        q[('rise', i, j)] = -r2['qr%d' % k]*V*1e12 - clk['rise0'][j] - LOADS[i]*V*V   # incremental over the clock-only edge with the same pre-state Q=0
+        q[('fall', i, j)] = -r2['qf%d' % k]*V*1e12 - clk['rise1'][j]    # pre-state Q=1
+    return cell, clk, dpin, q
+# ---------------- RN pin power (DFFRX1): reset assert/release energy at CLK low/high + leakage with RN=0 (simulated on DFFRX1_core, per-instance rails)
+def rn_pass_job(_):
+    """RN passive energy (Q already 0, does not toggle): rise (release) / fall (assert) vs RN slew, CLK low/high, D=0/1 -> {(clk,d,edge,j): pJ}"""
+    b = ''; keys = []; k = 0
+    for c in (0, 1):
+        for d in (0, 1):
+            for j, sl in enumerate(SLEWS):
+                tt = ramp_tt(sl); cl = '0' if c == 0 else f'pwl(0 0 0.5n 0 0.6n {V})'
+                b += f'vv{k} vd{k} 0 {V}\nvc{k} c{k} 0 {cl}\nvdd_{k} d{k} 0 {V*d}\nvr{k} r{k} 0 pwl(0 0 4n 0 {4+tt:.4f}n {V} 44n {V} {44+tt:.4f}n 0)\n'
+                b += f'x{k} c{k} d{k} r{k} q{k} vd{k} 0 DFFRX1_core\ncl{k} q{k} 0 {LOADS[0]}p\n'
+                b += f'.meas tran er{k} integ i(vv{k}) from=3.9n to=43n\n.meas tran ef{k} integ i(vv{k}) from=43.9n to=90n\n.meas tran qa{k} find v(q{k}) at=43n\n.meas tran qb{k} find v(q{k}) at=89n\n'
+                keys.append((c, d, j, k)); k += 1
+    b += '.tran 25p 90n\n'
+    r = prun('DFFRX1_rnpass', b); out = {}
+    for c, d, j, k in keys:
+        assert r[f'qa{k}'] < 0.1*V and r[f'qb{k}'] < 0.1*V, f'Q toggled in passive RN deck clk={c} d={d} j={j}'
+        out[(c, d, 'rise', j)] = -r[f'er{k}']*V*1e12; out[(c, d, 'fall', j)] = -r[f'ef{k}']*V*1e12
+    return out
+def rn_q_job(_):
+    """RN fall with Q=1 (D=1, captured): total supply energy 43.9-90 ns vs load x RN slew, CLK low (after a pulse) / high -> {(clk,i,j): pJ}"""
+    b = ''; keys = []; k = 0
+    for c in (0, 1):
+        for i, ld in enumerate(LOADS):
+            for j, sl in enumerate(SLEWS):
+                tt = ramp_tt(sl); cl = f'pwl(0 0 3n 0 3.1n {V} 12n {V} 12.1n 0)' if c == 0 else f'pwl(0 0 3n 0 3.1n {V})'
+                b += f'vv{k} vd{k} 0 {V}\nvc{k} c{k} 0 {cl}\nvdd_{k} d{k} 0 {V}\nvr{k} r{k} 0 pwl(0 {V} 44n {V} {44+tt:.4f}n 0)\n'
+                b += f'x{k} c{k} d{k} r{k} q{k} vd{k} 0 DFFRX1_core\ncl{k} q{k} 0 {ld}p\n'
+                b += f'.meas tran ef{k} integ i(vv{k}) from=43.9n to=90n\n.meas tran qa{k} find v(q{k}) at=40n\n.meas tran qb{k} find v(q{k}) at=89n\n'
+                keys.append((c, i, j, k)); k += 1
+    b += '.tran 25p 90n\n'
+    r = prun('DFFRX1_rnq', b); out = {}
+    for c, i, j, k in keys:
+        assert r[f'qa{k}'] > 0.9*V and r[f'qb{k}'] < 0.1*V, f'Q state wrong in RN-fall deck clk={c} i={i} j={j}'
+        out[(c, i, j)] = -r[f'ef{k}']*V*1e12
+    return out
+def rn_leak_job(_):
+    """DFFRX1 leakage with RN=0 (Q forced 0): 4 states (clk, d); same settled-transient + gmin extrapolation as leak_job"""
+    b = ''; n = 0
+    for c in (0, 1):
+        for d in (0, 1):
+            cpwl = f'pwl(0 0 10n 0 10.1n {V} 30n {V} 30.1n 0 100000000n 0)' if c == 0 else f'pwl(0 0 10n 0 10.1n {V} 100000000n {V})'
+            b += f'vv{n} vd{n} 0 {V}\nvc{n} c{n} 0 {cpwl}\nvsd{n} d{n} 0 {V*d}\nx{n} c{n} d{n} 0 q{n} vd{n} 0 DFFRX1_core\n'
+            b += f'.meas tran l{n} avg i(vv{n}) from=80m to=100m\n.meas tran m{n} avg i(vv{n}) from=50m to=70m\n'; n += 1
+    b += '.tran 1n 100m 0 500u\n'
+    vs = leak_gmin0('DFFRX1_rn0', b, n, tran=True)
+    return sum(vs)/len(vs), vs
+def rn_power_all(pool):
+    P1, P2, P3 = [pool.apply_async(f, (0,)) for f in (rn_pass_job, rn_q_job, rn_leak_job)]
+    pas, qj, lk = P1.get(), P2.get(), P3.get(); print('RN power done', flush=True)
+    return {'pass': pas, 'q': qj, 'leak': lk}
+def power_all(pool):
+    pw = {}
+    pw['leak'] = {c: (a, v) for c, a, v in pool.map(leak_job, [c for c in CELLS if not c.startswith('FILL')])}; print('leak done', flush=True)
+    pa = {}
+    for cell, pin, out in pool.map(parc_job, comb_arcs()):
+        pa.setdefault((cell, pin), []).append(out)
+    pw['arc'] = {k: {key: sum(o[key] for o in v)/len(v) for key in v[0]} for k, v in pa.items()}; print('arc power done', flush=True)
+    pw['dff'] = {c: (clk, d, q) for c, clk, d, q in pool.map(dffp_job, ['DFFPOSX1', 'DFFPOSX1_S', 'DFFRX1'])}; print('dff power done', flush=True)
+    return pw
+def ptable(kind, tab, tmpl, i1, i2, ind):   # internal_power tables: kit style (energy_template, pJ)
+    return table(kind, tab, tmpl, i1, i2, ind)
+def ptab1(kind, arr, tmpl, ind):
+    sp = ' '*ind
+    return f'{sp}{kind}({tmpl}) {{\n{sp}  index_1 ("{", ".join(map(str, SLEWS))}");\n{sp}  values ("{", ".join(f"{x:.5g}" for x in arr)}");\n{sp}}}\n'
+# ---------------- liberty writer
+def vals(tab, nI, nJ):
+    rows = [', '.join(f'{tab[(i, j)]:.5g}' for j in range(nJ)) for i in range(nI)]
+    return 'values ( ' + ', \\\n            '.join(f'"{r}"' for r in rows) + ' ) ;'
+def table(kind, tab, tmpl, i1, i2, ind):
+    sp = ' '*ind
+    s = f'{sp}{kind}({tmpl}) {{\n{sp}  index_1 ("{", ".join(map(str, i1))}");\n{sp}  index_2 ("{", ".join(map(str, i2))}");\n'
+    s += sp + '  ' + vals(tab, len(i1), len(i2)) + f'\n{sp}}}\n'
+    return s
+HEAD = '''/* fp35 NATIVE cells (own layouts, _p3/native), tt corner 3.3 V 27 C: first-pass NLDM characterization by charlib.py (ngspice BSIM3, fp35.lib tt,
+   schematic netlist + estimated junction areas, NO wire/layout parasitics). Units/templates/thresholds follow the kit OSU .lib. PERSONAL USE, PREDICTIVE. */
+library(fp35n_tt_3p3v_27c) {
+  delay_model : table_lookup;
+  in_place_swap_mode : match_footprint;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1uA";
+  pulling_resistance_unit : "1kohm";
+  leakage_power_unit : "1nW";
+  capacitive_load_unit (1,pf);
+  slew_upper_threshold_pct_rise : 80;
+  slew_lower_threshold_pct_rise : 20;
+  slew_upper_threshold_pct_fall : 80;
+  slew_lower_threshold_pct_fall : 20;
+  input_threshold_pct_rise : 50;
+  input_threshold_pct_fall : 50;
+  output_threshold_pct_rise : 50;
+  output_threshold_pct_fall : 50;
+  nom_process : 1;
+  nom_voltage : 3.3;
+  nom_temperature : 27;
+  default_max_transition : 2.0 ;
+  voltage_map (vdd, 3.3);
+  voltage_map (gnd, 0);
+  operating_conditions ( tt_3p3v ) {
+     process : 1;
+     voltage : 3.3;
+     temperature : 27;
+  }
+  default_operating_conditions : tt_3p3v;
+  lu_table_template(delay_template_5x5) {
+    variable_1 : total_output_net_capacitance;
+    variable_2 : input_net_transition;
+    index_1 ("1000.0, 1001.0, 1002.0, 1003.0, 1004.0");
+    index_2 ("1000.0, 1001.0, 1002.0, 1003.0, 1004.0");
+  }
+  lu_table_template(constraint_template_2x2) {
+    variable_1 : related_pin_transition;
+    variable_2 : constrained_pin_transition;
+    index_1 ("1000.0, 1001.0");
+    index_2 ("1000.0, 1001.0");
+  }
+  power_lut_template(energy_template_5x5) {
+    variable_1 : total_output_net_capacitance;
+    variable_2 : input_transition_time;
+    index_1 ("1000.0, 1001.0, 1002.0, 1003.0, 1004.0");
+    index_2 ("1000.0, 1001.0, 1002.0, 1003.0, 1004.0");
+  }
+  power_lut_template(passive_energy_template_5x1) {
+    variable_1 : input_transition_time;
+    index_1 ("1000.0, 1001.0, 1002.0, 1003.0, 1004.0");
+  }
+'''
+
+# ---------------- P5: DFFRX1 asynchronous-reset arcs (DFFRX1_core, pins CLK D RN Q)
+def rst_cq_job(_):
+    """RN falling -> Q falling (clear arc), CLK low, Q=1 before reset; tables load x RN slew"""
+    b = f'vd d 0 {V}\n'; keys = []; k = 0; ctt = 0.1/0.6
+    for i, ld in enumerate(LOADS):
+        for j, sl in enumerate(SLEWS):
+            tt = ramp_tt(sl)
+            b += f'vv{k} vd{k} 0 {V}\nvc{k} c{k} 0 pwl(0 0 3n 0 {3+ctt:.4f}n {V} 12n {V} {12+ctt:.4f}n 0)\nvr{k} r{k} 0 pwl(0 {V} 25n {V} {25+tt:.4f}n 0 45n 0 {45+tt:.4f}n {V})\n'
+            b += f'x{k} c{k} d r{k} q{k} vd{k} 0 DFFRX1_core\ncl{k} q{k} 0 {ld}p\n'
+            b += f'.meas tran dq{k} trig v(r{k}) val={H} fall=1 targ v(q{k}) val={H} fall=1\n'
+            b += f'.meas tran sf{k} trig v(q{k}) val={0.8*V} fall=1 targ v(q{k}) val={0.2*V} fall=1\n.meas tran q1_{k} find v(q{k}) at=20n\n'
+            keys.append((i, j, k)); k += 1
+    b += '.tran 25p 60n\n'
+    r = run('DFFRX1_rcq', b)
+    for i, j, k in keys: assert r.get(f'q1_{k}', 0) > 0.9*V, 'Q not 1 before reset'
+    return {(i, j): (r.get(f'dq{k}'), r.get(f'sf{k}')) for i, j, k in keys}
+def rst_cap_job(_):
+    b = f'vc rn 0 pwl(0 0 1n 0 2n {V} 5n {V} 6n 0)\nx1 0 0 rn q vdd 0 DFFRX1_core\n.tran 5p 9n\n.meas tran qup integ i(vc) from=0.9n to=3n\n.meas tran qdn integ i(vc) from=4.9n to=7.5n\n'
+    r = run('cap_DFFRX1_RN', b); res = [abs(r['qup'])/V*1e12, abs(r['qdn'])/V*1e12]
+    return min(res), max(res), sum(res)/2
+def rst_run(kind, t, cs, rs, nm):
+    ctt, rtt = ramp_tt(cs), ramp_tt(rs); e = 15 + ctt/2
+    clk = f'vclk clk 0 pwl(0 0 5n 0 {5+ctt:.4f}n {V} 10n {V} {10+ctt:.4f}n 0 15n 0 {15+ctt:.4f}n {V} 20n {V} {20+ctt:.4f}n 0 25n 0 {25+ctt:.4f}n {V} 30n {V} {30+ctt:.4f}n 0)\n'
+    tr = e - t*1e9 if kind == 'rec' else e + t*1e9
+    b = clk + f'vd d 0 {V}\nvrn rn 0 pwl(0 0 {tr-rtt/2:.4f}n 0 {tr+rtt/2:.4f}n {V})\nx1 clk d rn q vdd 0 DFFRX1_core\ncl q 0 0.08p\n.tran 10p 29n\n'
+    b += f'.meas tran cqr trig v(clk) val={H} rise=2 targ v(q) val={H} rise=1 td=10n\n.meas tran qa find v(q) at=22n\n'
+    return run(f'DFFRX1_{kind}_{nm}_{cs}_{rs}', b)
+def rst_bisect(kind, nom, lo, hi, cs, rs, n=10):
+    def ok(t):
+        r = rst_run(kind, t, cs, rs, 'b'); q = r.get('qa')
+        if q is None: return False
+        if kind == 'rec': return q > 0.9*V and 'cqr' in r and r['cqr'] <= 1.1*nom
+        return q < 0.1*V
+    if not ok(hi): return None
+    grid = [hi - (hi-lo)*g/14 for g in range(15)]; good = hi; bad = None
+    for t in grid[1:]:
+        if ok(t): good = t
+        else: bad = t; break
+    if bad is None: return lo
+    for _ in range(n):
+        m = (good+bad)/2
+        if ok(m): good = m
+        else: bad = m
+    return good
+def rst_cons_job(args):
+    cs, rs = args
+    nom = rst_run('rec', 3e-9, cs, rs, 'n')['cqr']
+    return cs, rs, {'rec': rst_bisect('rec', nom, -0.5e-9, 3e-9, cs, rs), 'rem': rst_bisect('rem', None, -1.5e-9, 2e-9, cs, rs)}
+def main():
+    areas = lefarea(); pool = Pool(int(os.environ.get('CHARPOOL', '2')))
+    import pickle
+    if ONLY: return main_only(areas, pool)
+    REUSE = '--reuse' in sys.argv and os.path.exists(os.path.join(W, 'raw.pkl'))      # re-use timing sims (identical to a fresh run), only power sims are new
+    if REUSE: arcs, dq, caps, cons = pickle.load(open(os.path.join(W, 'raw.pkl'), 'rb'))
+    else:
+      arcs = pool.map(arc_job, comb_arcs()); print('comb decks', len(arcs), flush=True)
+      dq = dict(pool.map(dffq_job, ['DFFPOSX1', 'DFFPOSX1_S', 'DFFRX1'])); print('dff cq done', flush=True)
+      caps = {}
+      for cell, pin, c in pool.map(cap_job, [(c, p) for c in CELLS for p in CELLS[c] if p not in ('Y', 'Q') and c.startswith(('INV', 'BUF', 'CLKBUF', 'NAND', 'NOR', 'AOI', 'OAI', 'MUX', 'XOR', 'XNOR', 'DFF'))]): caps[(cell, pin)] = c
+      print('caps done', flush=True)
+      cons = {}
+      for cell, cs, ds, res in pool.map(cons_job, [(c, cs, ds) for c in ('DFFPOSX1', 'DFFPOSX1_S', 'DFFRX1') for cs in CSL for ds in CSL]): cons[(cell, cs, ds)] = res
+      print('cons done', flush=True)
+    rp = os.path.join(W, 'rst.pkl')
+    if REUSE and os.path.exists(rp): RST = pickle.load(open(rp, 'rb'))
+    else:
+        RST = {'cq': pool.map(rst_cq_job, [0])[0], 'cap': pool.map(rst_cap_job, [0])[0], 'cons': {(cs, rs): r for cs, rs, r in pool.map(rst_cons_job, [(a, b) for a in CSL for b in CSL])}}
+        pickle.dump(RST, open(rp, 'wb')); print('reset arcs done', flush=True)
+    pwp = os.path.join(W, 'pw.pkl')
+    if '--reuse-power' in sys.argv and os.path.exists(pwp): PW = pickle.load(open(pwp, 'rb'))
+    elif '--redo-leak' in sys.argv and os.path.exists(pwp):
+        PW = pickle.load(open(pwp, 'rb')); PW['leak'] = {c: (a, v) for c, a, v in pool.map(leak_job, [c for c in CELLS if not c.startswith('FILL')])}; pickle.dump(PW, open(pwp, 'wb'))
+    else: PW = power_all(pool); pickle.dump(PW, open(pwp, 'wb'))
+    LK = PW['leak']
+    rnp = os.path.join(W, 'rnpw.pkl')
+    if os.path.exists(rnp) and '--redo-rn' not in sys.argv: RNP = pickle.load(open(rnp, 'rb'))
+    else: RNP = rn_power_all(pool); pickle.dump(RNP, open(rnp, 'wb'))
+    o = [HEAD]
+    # combine per (cell,pin)
+    for cell in CELLS:
+        o.append(f'\ncell ({cell}) {{\n  area : {areas[cell]};\n' + ((f'  cell_leakage_power : {LK[cell][0]:.5g};\n' if cell != 'DFFRX1' else
+               f'  cell_leakage_power : {(LK[cell][0]+RNP["leak"][0])/2:.5g};\n  leakage_power() {{\n    when : "!RN";\n    value : {RNP["leak"][0]:.5g};\n  }}\n  leakage_power() {{\n    when : "RN";\n    value : {LK[cell][0]:.5g};\n  }}\n') if cell in LK else ''))
+        if cell.startswith('FILL'):
+            o[-1] = f'\ncell ({cell}) {{\n  area : {areas[cell]};\n  dont_touch : true;\n}}\n'; continue
+        if cell in ('TIEHI', 'TIELO'):
+            o[-1] += f'  dont_touch : true;\n  pin (Y) {{\n    direction : output;\n    function : "{1 if cell == "TIEHI" else 0}";\n    max_capacitance : 1.0;\n  }}\n}}\n'; continue
+        if cell.startswith('DFF'):
+            o[-1] += '  ff (IQ,IQN) {\n    next_state : "D";\n    clocked_on : "CLK";\n' + ('    clear : "!RN";\n' if cell == 'DFFRX1' else '') + '  }\n'
+            o.append(f'  pin(CLK) {{\n    direction : input;\n    capacitance : {caps[(cell,"CLK")][2]:.5g};\n    clock : true;\n    internal_power() {{\n' + ptab1('rise_power', PW['dff'][cell][0]['rise'], 'passive_energy_template_5x1', 6) + ptab1('fall_power', PW['dff'][cell][0]['fall'], 'passive_energy_template_5x1', 6) + '    }\n  }\n')
+            o.append(f'  pin(D) {{\n    direction : input;\n    capacitance : {caps[(cell,"D")][2]:.5g};\n    internal_power() {{\n' + ptab1('rise_power', PW['dff'][cell][1]['rise'], 'passive_energy_template_5x1', 6) + ptab1('fall_power', PW['dff'][cell][1]['fall'], 'passive_energy_template_5x1', 6) + '    }\n')
+            for typ, lab in (('setup_rising', 'set'), ('hold_rising', 'hold')):
+                o.append(f'    timing() {{\n      related_pin : "CLK";\n      timing_type : {typ};\n')
+                for ed, kr, kf in (('rise', lab+'R', None), ('fall', lab+'F', None)):
+                    t = {(i, j): cons[(cell, CSL[i], CSL[j])][kr if ed == 'rise' else lab+'F'] for i in range(2) for j in range(2)}
+                    t = {k: (v if v is not None else float('nan'))*1e9 for k, v in t.items()}
+                    o.append(table(f'{ed}_constraint', t, 'constraint_template_2x2', CSL, CSL, 6))
+                o.append('    }\n')
+            o.append('  }\n')
+            if cell == 'DFFRX1':
+                o.append(f'  pin(RN) {{\n    direction : input;\n    capacitance : {RST["cap"][2]:.5g};\n')
+                for c, wh in ((0, '!CLK'), (1, 'CLK')):      # passive energy (Q already 0): mean over D=0/1; RN fall = reset assert, RN rise = release
+                    o.append(f'    internal_power() {{\n      when : "{wh}";\n' + ''.join(ptab1(kd + '_power', [(RNP['pass'][(c, 0, kd, j)] + RNP['pass'][(c, 1, kd, j)])/2 for j in range(5)], 'passive_energy_template_5x1', 6) for kd in ('rise', 'fall')) + '    }\n')
+                for typ, kk in (('recovery_rising', 'rec'), ('removal_rising', 'rem')):
+                    o.append(f'    timing() {{\n      related_pin : "CLK";\n      timing_type : {typ};\n')
+                    t = {(i, j): (RST['cons'][(CSL[i], CSL[j])][kk] if RST['cons'][(CSL[i], CSL[j])][kk] is not None else float('nan'))*1e9 for i in range(2) for j in range(2)}
+                    o.append(table('rise_constraint', t, 'constraint_template_2x2', CSL, CSL, 6)); o.append('    }\n')
+                o.append('  }\n')
+            q = dq[cell]; o.append('  pin(Q) {\n    direction : output;\n    function : "IQ";\n    max_capacitance : 0.4;\n    timing() {\n      related_pin : "CLK";\n      timing_sense : non_unate;\n      timing_type : rising_edge;\n')
+            for kind, ix, sc in (('cell_rise', 0, 1), ('rise_transition', 1, 0), ('cell_fall', 2, 0), ('fall_transition', 3, 0)):
+                o.append(table(kind, {k: v[ix]*1e9 for k, v in q.items()}, 'delay_template_5x5', LOADS, SLEWS, 6))
+            if cell == 'DFFRX1':
+                o.append('    }\n    timing() {\n      related_pin : "RN";\n      timing_sense : positive_unate;\n      timing_type : clear;\n')
+                o.append(table('cell_fall', {k: v[0]*1e9 for k, v in RST['cq'].items()}, 'delay_template_5x5', LOADS, SLEWS, 6))
+                o.append(table('fall_transition', {k: v[1]*1e9 for k, v in RST['cq'].items()}, 'delay_template_5x5', LOADS, SLEWS, 6))
+            if cell == 'DFFRX1':
+                o.append('    }\n')
+                for c, wh in ((0, '!CLK'), (1, 'CLK')):
+                    o.append(f'    internal_power() {{\n      /* RN assert with Q=1: INCREMENTAL over the RN-pin fall_power (same CLK state, D=1); Q 1->0 only (no rise arc); clamped at 0 */\n      related_pin : "RN";\n      when : "{wh}";\n')
+                    o.append(ptable('fall_power', {(i, j): max(RNP['q'][(c, i, j)] - RNP['pass'][(c, 1, 'fall', j)], 0.0) for i in range(5) for j in range(5)}, 'energy_template_5x5', LOADS, SLEWS, 6)); o.append('    }\n')
+                o.append('    internal_power() {\n      /* Q arc is INCREMENTAL: energy of the Q-toggling clock edge minus the clock-only edge (CLK pin tables) minus C*V^2 on rise; small negative entries possible, CLK + Q arcs sum >= 0 */\n      related_pin : "CLK";\n')
+            else: o.append('    }\n    internal_power() {\n      /* Q arc is INCREMENTAL: energy of the Q-toggling clock edge minus the clock-only edge (CLK pin tables) minus C*V^2 on rise; small negative entries possible, CLK + Q arcs sum >= 0 */\n      related_pin : "CLK";\n')
+            for kind, e in (('rise_power', 'rise'), ('fall_power', 'fall')): o.append(ptable(kind, {(i, j): PW['dff'][cell][2][(e, i, j)] for i in range(5) for j in range(5)}, 'energy_template_5x5', LOADS, SLEWS, 6))
+            o.append('    }\n  }\n}\n'); continue
+        ins = [p for p in CELLS[cell] if p != 'Y']
+        for p in ins:
+            c = caps[(cell, p)]
+            o.append(f'  pin({p}) {{\n    direction : input;\n    capacitance : {c[2]:.5g};\n    rise_capacitance : {c[2]:.5g};\n    fall_capacitance : {c[2]:.5g};\n  }}\n')
+        o.append(f'  pin(Y) {{\n    direction : output;\n    function : "{FSTR[cell]}";\n    max_capacitance : 0.4;\n')
+        for p in ins:
+            mine = [a for a in arcs if a[0] == cell and a[1] == p]
+            sense = {('pos' if a[3] else 'neg') for a in mine}
+            ts = 'non_unate' if len(sense) > 1 else ('positive_unate' if 'pos' in sense else 'negative_unate')
+            o.append(f'    timing() {{\n      related_pin : "{p}";\n      timing_sense : {ts};\n')
+            for e, ck, tk in (('rise', 'cell_rise', 'rise_transition'), ('fall', 'cell_fall', 'fall_transition')):
+                dl = {}; tr = {}
+                for i in range(5):
+                    for j in range(5):
+                        ds = [a[4][(e, i, j)] for a in mine if (e, i, j) in a[4]]
+                        if any(x[0] is None or x[1] is None for x in ds): print('MISSING', cell, p, e, i, j, ds)
+                        dl[(i, j)] = max((x[0] for x in ds if x[0] is not None), default=float('nan'))*1e9
+                        tr[(i, j)] = max((x[1] for x in ds if x[1] is not None), default=float('nan'))*1e9
+                o.append(table(ck, dl, 'delay_template_5x5', LOADS, SLEWS, 6)); o.append(table(tk, tr, 'delay_template_5x5', LOADS, SLEWS, 6))
+            o.append('    }\n')
+        for p in ins:
+            o.append(f'    internal_power() {{\n      related_pin : "{p}";\n')
+            for kind, e in (('fall_power', 'fall'), ('rise_power', 'rise')): o.append(ptable(kind, {(i, j): PW['arc'][(cell, p)][(e, i, j)] for i in range(5) for j in range(5)}, 'energy_template_5x5', LOADS, SLEWS, 6))
+            o.append('    }\n')
+        o.append('  }\n}\n')
+    o.append('}\n')
+    txt = ''.join(o)
+    if CORNER != 'tt':
+        for a, b in (('tt corner 3.3 V 27 C', f'{CORNER} corner {V:g} V {TEMP} C'), ('fp35.lib tt,', f'fp35.lib {CORNER},'), ('fp35n_tt_3p3v_27c', LIBNAME),
+                     ('nom_voltage : 3.3;', f'nom_voltage : {V:g};'), ('nom_temperature : 27;', f'nom_temperature : {TEMP};'), ('voltage_map (vdd, 3.3);', f'voltage_map (vdd, {V:g});'),
+                     ('tt_3p3v', f'{CORNER}_{VTAG}'), ('voltage : 3.3;', f'voltage : {V:g};'), ('temperature : 27;', f'temperature : {TEMP};')):
+            assert a in txt, a; txt = txt.replace(a, b)
+    def fixidx(m): return m.group(0)
+    open(os.path.join(D, LIBNAME + '.lib'), 'w').write(txt)
+    pickle.dump((arcs, dq, caps, cons), open(os.path.join(W, 'raw.pkl'), 'wb'))
+def main_only(areas, pool):
+    """characterise only the --only cells (combinational); cell blocks written to <LIB>.newcells, existing .lib untouched"""
+    import pickle
+    arcs = pool.map(arc_job, comb_arcs()); print('comb decks', len(arcs), flush=True)
+    caps = {}
+    for cell, pin, c in pool.map(cap_job, [(c, p) for c in CELLS for p in CELLS[c] if p not in ('Y', 'Q')]): caps[(cell, pin)] = c
+    print('caps done', flush=True)
+    pw = {'leak': {c: (a, v) for c, a, v in pool.map(leak_job, list(CELLS))}}; print('leak done', flush=True)
+    pa = {}
+    for cell, pin, out in pool.map(parc_job, comb_arcs()): pa.setdefault((cell, pin), []).append(out)
+    pw['arc'] = {k: {key: sum(o[key] for o in v)/len(v) for key in v[0]} for k, v in pa.items()}; print('arc power done', flush=True)
+    pickle.dump((arcs, caps, pw), open(os.path.join(W, 'raw_ds.pkl'), 'wb'))
+    LK = pw['leak']; o = []
+    for cell in CELLS:
+        o.append(f'\ncell ({cell}) {{\n  area : {areas[cell]};\n  cell_leakage_power : {LK[cell][0]:.5g};\n')
+        ins = [p for p in CELLS[cell] if p != 'Y']
+        for p in ins:
+            c = caps[(cell, p)]
+            o.append(f'  pin({p}) {{\n    direction : input;\n    capacitance : {c[2]:.5g};\n    rise_capacitance : {c[2]:.5g};\n    fall_capacitance : {c[2]:.5g};\n  }}\n')
+        o.append(f'  pin(Y) {{\n    direction : output;\n    function : "{FSTR[cell]}";\n    max_capacitance : 0.4;\n')
+        for p in ins:
+            mine = [a for a in arcs if a[0] == cell and a[1] == p]
+            sense = {('pos' if a[3] else 'neg') for a in mine}
+            ts = 'non_unate' if len(sense) > 1 else ('positive_unate' if 'pos' in sense else 'negative_unate')
+            o.append(f'    timing() {{\n      related_pin : "{p}";\n      timing_sense : {ts};\n')
+            for e, ck, tk in (('rise', 'cell_rise', 'rise_transition'), ('fall', 'cell_fall', 'fall_transition')):
+                dl = {}; tr = {}
+                for i in range(5):
+                    for j in range(5):
+                        ds = [a[4][(e, i, j)] for a in mine if (e, i, j) in a[4]]
+                        if any(x[0] is None or x[1] is None for x in ds): print('MISSING', cell, p, e, i, j, ds)
+                        dl[(i, j)] = max((x[0] for x in ds if x[0] is not None), default=float('nan'))*1e9
+                        tr[(i, j)] = max((x[1] for x in ds if x[1] is not None), default=float('nan'))*1e9
+                o.append(table(ck, dl, 'delay_template_5x5', LOADS, SLEWS, 6)); o.append(table(tk, tr, 'delay_template_5x5', LOADS, SLEWS, 6))
+            o.append('    }\n')
+        for p in ins:
+            o.append(f'    internal_power() {{\n      related_pin : "{p}";\n')
+            for kind, e in (('fall_power', 'fall'), ('rise_power', 'rise')): o.append(ptable(kind, {(i, j): pw['arc'][(cell, p)][(e, i, j)] for i in range(5) for j in range(5)}, 'energy_template_5x5', LOADS, SLEWS, 6))
+            o.append('    }\n')
+        o.append('  }\n}\n')
+    open(os.path.join(D, LIBNAME + '.newcells'), 'w').write(''.join(o))
+if __name__ == '__main__': main()
